@@ -1,0 +1,24 @@
+name: Track ownership
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ownership:
+    name: Track ownership
+    # Dependabot PRs carry no progress file and belong to no track.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python scripts/check_track_ownership.py --validate
+      - run: python scripts/check_track_ownership.py --base "origin/${{ github.base_ref }}"

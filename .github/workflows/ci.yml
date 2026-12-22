@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  template:
+    name: Template checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest ruff
+      - run: ruff check --line-length 100 template scripts
+      - run: ruff format --check --line-length 100 template scripts
+      - run: python -m pytest -q template/tests
+      - run: python scripts/check_links.py

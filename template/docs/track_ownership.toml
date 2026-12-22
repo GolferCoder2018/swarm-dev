@@ -1,0 +1,43 @@
+# Which track may edit which files. CI checks this with
+# scripts/check_track_ownership.py. Patterns use fnmatch rules, so "*" also matches "/".
+#
+# strict = true makes hotspots and unmapped files fail instead of warn.
+# The api and web tracks are samples. Replace them with your own.
+
+# The track that runs planning and may archive other tracks' progress files.
+coordinator = "integrator"
+
+[tracks.integrator]
+owns = [
+  "AGENTS.md",
+  "README.md",
+  "docs/README.md",
+  "docs/roadmap.md",
+  "docs/workstreams.md",
+  "docs/track_ownership.toml",
+  "docs/tracks/*",
+  "docs/progress/README.md",
+  "docs/progress/archive/*",
+  "scripts/check_track_ownership.py",
+  "tests/test_track_ownership.py",
+  ".github/*",
+]
+
+[tracks.architecture]
+strict = true
+owns = ["docs/requirements.md"]
+
+[tracks.api]
+owns = ["src/api/*", "tests/api/*"]
+
+[tracks.web]
+owns = ["src/web/*", "tests/web/*"]
+
+# Files several tracks need. Each has a rule in docs/workstreams.md.
+[hotspots]
+paths = [
+  "docs/decisions.md",
+  "docs/known_gaps.md",
+  "pyproject.toml",
+  "package.json",
+]
