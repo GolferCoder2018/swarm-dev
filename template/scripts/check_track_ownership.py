@@ -154,7 +154,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         ownership = base_map(args.base)
         if ownership is None:
-            print(f"::warning::{args.base} has no ownership map yet, so there is nothing to enforce")
+            print(
+                f"::warning::{args.base} has no ownership map yet, so there is nothing to enforce"
+            )
             return 0
         result = check(changed_files(args.base), ownership, args.branch)
         summary = f"Ownership check passed for track {result.track}."
