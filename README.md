@@ -76,4 +76,4 @@ any agent that can read Markdown and use Git. You start the agents yourself.
 
 ## License
 
-No license has been chosen yet.
+[MIT](LICENSE)
