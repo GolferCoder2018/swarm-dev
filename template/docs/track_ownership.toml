@@ -10,16 +10,27 @@ coordinator = "integrator"
 [tracks.integrator]
 owns = [
   "AGENTS.md",
+  "CLAUDE.md",
+  "CONTRIBUTING.md",
   "README.md",
+  "SECURITY.md",
+  ".gitignore",
   "docs/README.md",
+  "docs/repository-guide.md",
+  "docs/reviews/*",
   "docs/roadmap.md",
   "docs/workstreams.md",
   "docs/track_ownership.toml",
   "docs/tracks/*",
   "docs/progress/README.md",
   "docs/progress/archive/*",
+  "scripts/check_links.py",
   "scripts/check_track_ownership.py",
-  "tests/test_track_ownership.py",
+  "scripts/setup.sh",
+  "src/README.md",
+  "tests/README.md",
+  "tests/workflow/*",
+  ".githooks/*",
   ".github/*",
 ]
 
@@ -38,6 +49,8 @@ owns = ["src/web/*", "tests/web/*"]
 paths = [
   "docs/decisions.md",
   "docs/known_gaps.md",
+  "scripts/test.sh",
+  ".env.example",
   "pyproject.toml",
   "package.json",
 ]

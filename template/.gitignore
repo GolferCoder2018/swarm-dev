@@ -1,0 +1,18 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# System and editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Generated files. Add your project's own.
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+build/
+coverage/

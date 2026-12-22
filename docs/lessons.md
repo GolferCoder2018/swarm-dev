@@ -19,10 +19,24 @@ on one codebase.
 | Passing offline tests was read as proof that the live system worked. | Report implemented, tested, merged, accepted and deployed separately. |
 | Agents with nothing to do invented work. | No assignment means report idle and stop. |
 
+## Repository structure
+
+| Problem | Rule |
+| --- | --- |
+| Agent rules filled up with project facts and went stale. | `AGENTS.md` holds rules for any project. The repository guide holds facts about this one. |
+| Two agent files with the same text have to be kept in step. | `CLAUDE.md` only points to `AGENTS.md`. |
+| Several documents claimed to hold the current status. | Each topic has one owning document. Status lives in the roadmap. |
+| The plan grew into a long history that was slow to read. | Keep the roadmap short. Evidence stays in progress files and the archive. |
+| Old audits read like a second roadmap. | Reviews are dated snapshots. Accepted findings move to the roadmap. |
+| Documents were written and never found again. | CI fails if nothing links to a document. |
+| Checks differed between a laptop, the hook and CI. | All three run `scripts/test.sh`. |
+| A safeguard can be removed without anyone noticing. | Tests check that the CI steps and hook are still there. |
+| Known vulnerabilities built up between releases. | Dependabot proposes updates. A scheduled audit catches new problems. |
+
 ## Still open
 
-- Drift is found only after a merge. Should each PR name the requirement it meets, so
-  the human can check it before merging?
+- Each PR now names the requirement it meets, so the human can catch drift before merging.
+  Does that work, or does it become a box to tick?
 - Every FIDELITY finding is advisory. Should serious ones, such as a privacy or safety
   problem, go straight to the human?
 - Unmapped files only cause warnings. Should they fail once the map is complete?

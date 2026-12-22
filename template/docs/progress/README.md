@@ -10,6 +10,7 @@ as the queue item and branch. CI reads the track from this name.
 # <Title> — <track>
 
 - **What changed:** <visible change and the modules touched>
+- **Requirement:** <ID, or the documented behavior this restores>
 - **Evidence actually run:** <checks and results, and what was skipped>
 - **Remaining work:** <what this leaves open>
 - **Gates:** <decisions or tracks this waits on, or none>

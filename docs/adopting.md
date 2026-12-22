@@ -1,39 +1,64 @@
-# Adopting the workflow
+# Adopting the template
 
-You need a Git repository, CI and at least one written requirement. The checker needs
-Python 3.11 or later and has no other dependencies.
+You need Git, a GitHub repository and Python 3.11 or later for the checks.
 
-1. **Copy the template.** On a new branch, copy [`template/`](../template/) into your
-   repository root. Merge any file you already have by hand.
-2. **Choose tracks.** Start with two or three, split by module rather than by feature.
-   Two tracks that often need the same file should be one track. Keys use lowercase
-   letters only.
-3. **Map files.** Edit `docs/track_ownership.toml`. Replace the sample `api` and `web`
-   tracks and list the files that several tracks must touch as hotspots.
-4. **Write briefs.** Copy `docs/tracks/TRACK_TEMPLATE.md` for each track, delete the
-   sample briefs and update the table in `docs/tracks/README.md`.
-5. **Point at your requirements.** List them in `docs/README.md`. FIDELITY can only
-   check code against something written down.
-6. **Set priorities and gates.** Fill in `docs/roadmap.md` and `docs/decisions.md`.
-7. **Check the setup.** Stage your files with `git add` first, because the check only
-   sees files Git knows about.
+## Copy it
+
+**New project:** follow the [quick start](../README.md#quick-start).
+
+**Existing project:** on a new branch, run this from its root with swarm-dev cloned next
+to it.
+
+```bash
+cp -Rn ../swarm-dev/template/. .
+```
+
+`-n` keeps every file you already have. Merge those by hand, starting with `README.md`,
+`.gitignore` and your CI. If you already have a test command, call it from
+`scripts/test.sh`.
+
+## Fill it in
+
+Replace everything in `<angle brackets>`, in this order. Later steps depend on earlier
+ones.
+
+1. **North Star,** in `README.md`. Say what the project must never become.
+2. **Repository guide.** Setup, layout and the rules every change must keep.
+3. **Requirements.** Start with the few that matter most. FIDELITY can only check code
+   against something written down.
+4. **Roadmap and gates.** Give each item an acceptance check someone can observe.
+5. **Tracks.** Start with two or three, split by module rather than by feature. Two tracks
+   that often need the same file should be one track.
+6. **Ownership map.** Replace the sample `api` and `web` tracks in
+   `docs/track_ownership.toml`, their briefs and their rows in `docs/tracks/README.md`.
+   Track keys use lowercase letters only.
+7. **Tests.** Add your linters and tests to `scripts/test.sh`, with network access blocked.
+8. **Security contact,** in `SECURITY.md`, and your own `LICENSE`.
+
+## Turn it on
+
+1. Stage your files and run the checks. They only see files Git knows about.
 
    ```bash
-   python scripts/check_track_ownership.py --validate
+   git add -A && scripts/setup.sh && scripts/test.sh
    ```
 
-8. **Require the check.** Protect your main branch and require the `Track ownership`
-   job. Without this, the check only advises. GitHub may need a paid plan for this on
-   private repositories. If yours can't, wait for green CI before every merge.
-9. **Run `tik-1`.** Start FIDELITY, then RECORDER, then INTEGRATOR. Merge the PR and
-   start the assigned tracks.
+2. Merge the setup PR. The ownership check has nothing to enforce until the map is on
+   your main branch.
+3. Protect your main branch. Require the `Tests` and `Track ownership` jobs. GitHub may
+   need a paid plan for this on private repositories. If yours can't, wait for green CI
+   before every merge.
+4. Add a dependency audit to CI and your package manager to `.github/dependabot.yml`.
+5. Run `tik-1`. Start FIDELITY, then RECORDER, then INTEGRATOR. Merge the PR and start
+   the assigned tracks.
 
 ## Start smaller
 
 You can add the parts one at a time. In order of value for effort:
 
-1. Track briefs, the ownership map and the CI check
-2. Progress files
-3. INTEGRATOR and the TIK/TOK rhythm
-4. FIDELITY, once you have enough requirements to drift from
-5. RECORDER, once status updates start to fall behind
+1. North Star, document index, repository guide and one test command
+2. Track briefs, the ownership map and its CI check
+3. Progress files
+4. INTEGRATOR and the TIK/TOK rhythm
+5. FIDELITY, once you have enough requirements to drift from
+6. RECORDER, once status updates start to fall behind

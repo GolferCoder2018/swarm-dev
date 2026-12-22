@@ -26,9 +26,10 @@ FIDELITY, RECORDER and INTEGRATOR follow their own briefs. For TOK tracks:
 3. Check the gates in your brief. An assignment can't clear one.
 4. Work in your own clone, and never share a folder with another track. RECORDER and
    INTEGRATOR are the exception. They use one folder, one after the other.
-5. Run the project's tests, then the ownership check:
+5. Run all the checks, then the ownership check:
 
    ```bash
+   scripts/test.sh
    python scripts/check_track_ownership.py --base origin/main
    ```
 

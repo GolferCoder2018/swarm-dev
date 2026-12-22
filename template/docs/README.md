@@ -1,14 +1,42 @@
 # Document index
 
-FIDELITY checks merged work against the documents marked "Yes". When two of them
-disagree, the higher one in this table wins.
+One place to find every document, and which one to trust. Keep entries to one line.
+Details belong in the documents themselves.
 
-| Document | Covers | Governs the code? |
+## Sources of truth
+
+Each topic has one owning document. FIDELITY checks merged work against those marked
+"Yes".
+
+| Topic | Document | Governs the code? |
 | --- | --- | --- |
-| [requirements.md](requirements.md) | What the product must do, and how to tell | Yes |
-| [decisions.md](decisions.md) | What the owner approved or deferred | Yes |
-| [known_gaps.md](known_gaps.md) | Confirmed problems that are still open | No, but cite it |
-| [roadmap.md](roadmap.md) | Priorities and current status | No |
-| [workstreams.md](workstreams.md) | How agents plan and build together | No |
-| [tracks/](tracks/README.md) | One brief per agent | No |
-| [progress/](progress/README.md) | One note per PR | No |
+| Purpose and limits | [North Star](../README.md#north-star) | Yes |
+| What the product must do | [requirements.md](requirements.md) | Yes |
+| What the owner approved or deferred | [decisions.md](decisions.md) | Yes |
+| Setup, layout and project rules | [repository-guide.md](repository-guide.md) | Yes |
+| Priorities and status | [roadmap.md](roadmap.md) | No |
+| Confirmed open problems | [known_gaps.md](known_gaps.md) | No, but cite it |
+| How agents plan and build together | [workstreams.md](workstreams.md) | No |
+| Agent briefs | [tracks/](tracks/README.md) | No |
+| What each PR changed | [progress/](progress/README.md) | No |
+| Dated audits and reviews | [reviews/](reviews/README.md) | No |
+
+**When two documents disagree,** the one higher in this table wins. Fix the other one, or
+report it to INTEGRATOR.
+
+## Status words
+
+Start any document that isn't simply current with one of these:
+
+- **Planned:** approved, but not built.
+- **Historical:** a record of what was true on a date. Never use it for current status.
+
+Describe work with the six states in [AGENTS.md](../AGENTS.md#reporting). Give a date for
+anything measured or observed.
+
+## Adding a document
+
+1. Look for a document that already owns the topic, and extend it if you can.
+2. State the new document's purpose at the top.
+3. Link it from this page or from the document it supports. CI fails if nothing links to
+   it.

@@ -1,0 +1,16 @@
+# Weekly updates, grouped into one PR per ecosystem so they don't crowd out other reviews.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Wait a week, because most broken releases are pulled by then.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 1
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Copy the block above for each package manager you use, such as pip, uv or npm.

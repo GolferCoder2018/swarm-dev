@@ -44,6 +44,7 @@ owner decision. Neither phase gives permission to merge, deploy or spend.
 | File | Rule |
 | --- | --- |
 | `docs/decisions.md`, `docs/known_gaps.md` | Edit only the entries your track is responsible for. |
+| `scripts/test.sh`, `.env.example` | Add lines for your own track. Never remove another track's checks. |
 | Dependency files | One dependency change per PR, opened by the track that needs it. |
 
 INTEGRATOR handles hotspots for tracks marked `strict` in the

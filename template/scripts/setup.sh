@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Prepare a clone. Run once. Safe to run again.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+PYTHON="${PYTHON:-python3}"
+if ! "$PYTHON" -c 'import tomllib' 2>/dev/null; then
+  echo "setup: the repository checks need Python 3.11 or later." >&2
+  echo "setup: install it, or set PYTHON, for example PYTHON=python3.12." >&2
+  exit 1
+fi
+
+git config core.hooksPath .githooks
+echo "setup: pre-push check is on. It runs scripts/test.sh."
+
+# Add your project's setup here, such as installing locked dependencies.
+
+echo "setup: done"

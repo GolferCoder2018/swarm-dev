@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # Install your project's locked dependencies here.
+      - run: scripts/test.sh
+
+  # Add a job that checks your locked dependencies for known vulnerabilities, such as
+  # pip-audit or npm audit. Run it on a schedule too. New problems appear without a commit.

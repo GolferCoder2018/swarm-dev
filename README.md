@@ -1,16 +1,17 @@
 # swarm-dev
 
-A workflow for building one project with several coding agents at the same time,
-while one person stays in charge.
+A repository and workflow template for building one project with several coding agents
+at the same time, while one person stays in charge.
 
-Agents plan in series and build in parallel. Every file has at most one owner, CI
-enforces that, and only the human merges.
+It gives you a repository that explains and checks itself, and a way for agents to share
+it without collisions. Agents plan in series and build in parallel. Every file has at
+most one owner, CI enforces that, and only the human merges.
 
-> **Status: first pass.** The ownership rules, briefs and progress files come from
-> building a private project. The three-stage planning phase is newer and still
-> on trial. Expect the templates to change.
+> **Status: first pass.** The document system, test setup, ownership rules and progress
+> files come from building private projects. The three-stage planning phase is newer and
+> still on trial. Expect the templates to change.
 
-## How it works
+## How the workflow runs
 
 ```mermaid
 flowchart LR
@@ -38,26 +39,59 @@ flowchart LR
 
 See the [full workflow map](docs/workflow.md).
 
-## What's here
+## What the template gives you
+
+```text
+README.md                North Star, quick start and where to look
+AGENTS.md, CLAUDE.md     Rules for agents, and a pointer to them
+CONTRIBUTING.md          How people and agents make a change
+SECURITY.md              How to report a problem and handle secrets
+docs/
+  README.md              Index: which document owns each topic
+  repository-guide.md    Setup, layout and project rules
+  requirements.md        What the product must do
+  roadmap.md             Priorities and current status
+  decisions.md           Approvals and gates
+  known_gaps.md          Confirmed open problems
+  workstreams.md         How planning and building alternate
+  track_ownership.toml   Which track may edit which files
+  tracks/                One brief per agent
+  progress/              One note per PR
+  reviews/               Dated audits
+scripts/                 Setup, tests, link check and ownership check
+tests/workflow/          Tests that keep these safeguards in place
+.githooks/, .github/     Pre-push check, CI, Dependabot and PR template
+```
+
+The checks need Python 3.11 or later and nothing else, so they work with a project in any
+language.
+
+## What's in this repository
 
 | Path | Contents |
 | --- | --- |
 | [`docs/workflow.md`](docs/workflow.md) | Roles, handoffs, gates and the files that carry them |
 | [`docs/lessons.md`](docs/lessons.md) | The problem behind each rule |
-| [`docs/adopting.md`](docs/adopting.md) | How to add this to a project |
+| [`docs/adopting.md`](docs/adopting.md) | How to start a project or add this to one you have |
 | [`examples/tik-1.md`](examples/tik-1.md) | A completed planning record for a fictional app |
 | [`template/`](template/) | Files to copy into your repository |
 
 ## Quick start
 
-From your project's root, on a new branch, with this repository cloned next to it:
+Start a new project:
 
 ```bash
+git clone https://github.com/GolferCoder2018/swarm-dev.git
+mkdir my-project && cd my-project && git init -b main
 cp -Rn ../swarm-dev/template/. .
+git add -A
+scripts/setup.sh
+scripts/test.sh
 ```
 
-`-n` keeps any file you already have, so merge those by hand. Then follow the
-[adoption guide](docs/adopting.md) to name your tracks and map your files.
+If the scripts ask for a newer Python, set `PYTHON`, for example `PYTHON=python3.12`.
+Then follow the [adoption guide](docs/adopting.md) to fill in your purpose, requirements
+and tracks. It also covers existing projects.
 
 Start each agent with one line:
 
@@ -71,7 +105,7 @@ It suits a project with clear module boundaries, written requirements, and more
 independent work than one agent can do in sequence. For a small project or a single
 stream of work, one agent and a to-do list is simpler.
 
-It is a set of documents and one CI check, not an orchestration tool. It works with
+It is a set of documents and checks, not an orchestration tool. It works with
 any agent that can read Markdown and use Git. You start the agents yourself.
 
 ## License
