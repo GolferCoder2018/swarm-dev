@@ -2,10 +2,11 @@
 
 The track comes from the progress file the PR adds or changes:
 docs/progress/YYYY-MM-DD-<track>-<slug>.md. Moves count as a delete plus an add, so
-a track cannot move another track's file. Uses the standard library only.
+a track cannot move another track's file. The map is read from the base branch, so a
+PR cannot grant itself files. Uses the standard library only.
 
 Usage:
-  python scripts/check_track_ownership.py --base origin/main
+  python scripts/check_track_ownership.py --base origin/main [--branch api/search]
   python scripts/check_track_ownership.py --validate
 """
 
@@ -19,7 +20,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MAP = ROOT / "docs" / "track_ownership.toml"
+MAP = "docs/track_ownership.toml"
 PROGRESS = re.compile(r"^docs/progress/\d{4}-\d{2}-\d{2}-([a-z]+)-[^/]+\.md$")
 
 
@@ -48,8 +49,8 @@ class Result:
     warnings: list[str] = field(default_factory=list)
 
 
-def load_map(path: Path = MAP) -> Ownership:
-    data = tomllib.loads(path.read_text(encoding="utf-8"))
+def load_map(text: str | None = None) -> Ownership:
+    data = tomllib.loads(text or (ROOT / MAP).read_text(encoding="utf-8"))
     tracks = data["tracks"]
     return Ownership(
         coordinator=data["coordinator"],
@@ -59,7 +60,9 @@ def load_map(path: Path = MAP) -> Ownership:
     )
 
 
-def check(changes: list[tuple[str, str]], ownership: Ownership) -> Result:
+def check(
+    changes: list[tuple[str, str]], ownership: Ownership, branch: str | None = None
+) -> Result:
     """Check (status, path) pairs, where status is a Git letter such as A, M or D."""
     result = Result()
     named = {
@@ -76,6 +79,8 @@ def check(changes: list[tuple[str, str]], ownership: Ownership) -> Result:
         )
         return result
     result.track = track = named.pop()
+    if branch and branch.split("/")[0] != track:
+        result.errors.append(f"branch {branch} must start with {track}/ to match its progress file")
 
     for status, path in changes:
         if match := PROGRESS.match(path):
@@ -124,6 +129,14 @@ def git(*args: str) -> list[str]:
     return [item for item in output.split("\0") if item]
 
 
+def base_map(base: str) -> Ownership | None:
+    """Read the map as it was where the PR branched off, or None if there was none."""
+    fork = git("merge-base", base, "HEAD")[0].strip()
+    if not git("ls-tree", "--name-only", "-z", fork, "--", MAP):
+        return None
+    return load_map("".join(git("show", f"{fork}:{MAP}")))
+
+
 def changed_files(base: str) -> list[tuple[str, str]]:
     items = git("diff", "--name-status", "--no-renames", "-z", f"{base}...HEAD")
     return list(zip(items[::2], items[1::2], strict=True))
@@ -132,14 +145,18 @@ def changed_files(base: str) -> list[tuple[str, str]]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", default="origin/main")
+    parser.add_argument("--branch", help="PR branch, which must start with its track key")
     parser.add_argument("--validate", action="store_true", help="check the map, not a PR")
     args = parser.parse_args(argv)
-    ownership = load_map()
     if args.validate:
-        result = validate(git("ls-files", "-z"), ownership)
+        result = validate(git("ls-files", "-z"), load_map())
         summary = "Ownership map is valid."
     else:
-        result = check(changed_files(args.base), ownership)
+        ownership = base_map(args.base)
+        if ownership is None:
+            print(f"::warning::{args.base} has no ownership map yet, so there is nothing to enforce")
+            return 0
+        result = check(changed_files(args.base), ownership, args.branch)
         summary = f"Ownership check passed for track {result.track}."
     for warning in result.warnings:
         print(f"::warning::{warning}")

@@ -65,7 +65,7 @@ credentials or real user data, changing access, or approving a design decision.
 
 CI finds a PR's track from the name of the progress file it adds:
 `docs/progress/YYYY-MM-DD-<track>-<slug>.md`. It then compares every changed file with
-the ownership map.
+the ownership map on the main branch, so a PR can't grant itself files.
 
 | Changed file | Result |
 | --- | --- |
@@ -74,3 +74,4 @@ the ownership map.
 | Claimed by two tracks | Fail |
 | Shared hotspot, or not in the map | Warn. Fail for tracks marked `strict`. |
 | No progress file, or files from two tracks | Fail |
+| Branch name doesn't start with the track's key | Fail |

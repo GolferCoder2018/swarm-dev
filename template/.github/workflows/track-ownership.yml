@@ -21,4 +21,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: python scripts/check_track_ownership.py --validate
-      - run: python scripts/check_track_ownership.py --base "origin/${{ github.base_ref }}"
+      - name: Check changed files
+        env:
+          BASE: origin/${{ github.base_ref }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          # Use the base branch's checker, so a PR cannot change the rules it is judged by.
+          if git cat-file -e "$BASE:scripts/check_track_ownership.py" 2>/dev/null; then
+            git checkout "$BASE" -- scripts/check_track_ownership.py
+          fi
+          python scripts/check_track_ownership.py --base "$BASE" --branch "$BRANCH"

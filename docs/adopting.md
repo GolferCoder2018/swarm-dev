@@ -23,7 +23,8 @@ Python 3.11 or later and has no other dependencies.
    ```
 
 8. **Require the check.** Protect your main branch and require the `Track ownership`
-   job. Without this, the check only advises.
+   job. Without this, the check only advises. GitHub may need a paid plan for this on
+   private repositories. If yours can't, wait for green CI before every merge.
 9. **Run `tik-1`.** Start FIDELITY, then RECORDER, then INTEGRATOR. Merge the PR and
    start the assigned tracks.
 

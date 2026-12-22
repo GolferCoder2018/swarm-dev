@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
     "check_track_ownership", ROOT / "scripts" / "check_track_ownership.py"
@@ -70,12 +72,50 @@ def test_overlapping_owners_fail():
     assert checker.validate(["src/web/page.js"], overlap).errors
 
 
-def test_moving_another_tracks_file_is_seen_as_a_delete(tmp_path, monkeypatch):
-    def git(*args):
+def test_branch_must_match_the_progress_file():
+    note = ("A", "docs/progress/2030-01-02-integrator-tik-1.md")
+    assert not checker.check([note], SAMPLE, "integrator/tik-1").errors
+    assert checker.check([note], SAMPLE, "api/search").errors
+
+
+@pytest.fixture
+def git(tmp_path, monkeypatch):
+    def run_git(*args):
         identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
         subprocess.run(["git", *identity, *args], cwd=tmp_path, check=True, capture_output=True)
 
-    git("init", "-b", "main")
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    run_git("init", "-b", "main")
+    return run_git
+
+
+def test_a_pr_cannot_grant_itself_files(git, tmp_path):
+    lines = 'coordinator = "integrator"\n[tracks.integrator]\nowns = ["docs/*"]\n'
+    ownership_map = tmp_path / checker.MAP
+    ownership_map.parent.mkdir()
+    (tmp_path / "docs/progress").mkdir()
+    ownership_map.write_text(lines + '[tracks.api]\nowns = ["src/api/*"]\n')
+    git("add", "-A")
+    git("commit", "-m", "base")
+    git("switch", "-c", "api/grab")
+    ownership_map.write_text(lines.replace("docs/*", "x") + '[tracks.api]\nowns = ["*"]\n')
+    (tmp_path / "docs/progress/2030-01-02-api-grab.md").write_text("note")
+    git("add", "-A")
+    git("commit", "-m", "grab")
+    assert checker.main(["--base", "main"]) == 1
+
+
+def test_the_pr_that_adds_the_map_passes(git, tmp_path):
+    git("commit", "--allow-empty", "-m", "base")
+    git("switch", "-c", "add-workflow")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / checker.MAP).write_text('coordinator = "integrator"\n[tracks]\n')
+    git("add", "-A")
+    git("commit", "-m", "adopt")
+    assert checker.main(["--base", "main"]) == 0
+
+
+def test_moving_another_tracks_file_is_seen_as_a_delete(git, tmp_path):
     (tmp_path / "src/web").mkdir(parents=True)
     (tmp_path / "src/api").mkdir()
     (tmp_path / "src/web/page.js").write_text("one\ntwo\nthree\n")
@@ -84,7 +124,6 @@ def test_moving_another_tracks_file_is_seen_as_a_delete(tmp_path, monkeypatch):
     git("switch", "-c", "api/move")
     git("mv", "src/web/page.js", "src/api/page.js")
     git("commit", "-m", "move")
-    monkeypatch.setattr(checker, "ROOT", tmp_path)
     changes = checker.changed_files("main")
     assert ("D", "src/web/page.js") in changes
     assert any("owned by web" in error for error in run(API_NOTE, *changes).errors)
