@@ -16,6 +16,8 @@ max_parallel_tok = 3
 # "owner"   = the owner does it.
 # Anything not listed is "ask". Every line after open_draft_pr can never be "allowed".
 start_assigned_work = "allowed"
+# Push its own branches and open draft PRs. Change this with scripts/publishing.py, which also
+# writes the permission in AGENTS.md, where agents' tools look for it.
 open_draft_pr = "ask"
 # Take a step in scripts/wave.py although a condition isn't met, such as CI. "owner" turns
 # overrides off.
@@ -50,6 +52,8 @@ after_owner_message = [1, 2, 4, 8, 16]
 confirm_start_within_minutes = 10
 # Tell the owner when no work can move for this long.
 stalled_after_minutes = 30
+# Ask a running agent to reread its mandate after this long.
+refresh_mandate_after_minutes = 120
 
 [records]
 # Where the live state is kept. It holds chat links and approvals, so keep it private and

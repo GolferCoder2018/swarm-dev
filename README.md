@@ -50,7 +50,8 @@ flowchart LR
 
 Its rules are the same for every [assistant](assistants/README.md), and it can't approve
 anything on your behalf. A small state machine refuses steps taken too early, such as
-building before you merge the plan. No assistant? You can do the job yourself.
+building before you merge the plan. You can give agents one standing permission to push their own
+branches, and they reread their job as they go. No assistant? You can do the job yourself.
 
 See the [full workflow map](docs/workflow.md).
 
@@ -75,7 +76,8 @@ docs/
   tracks/                One brief per agent
   progress/              One note per PR
   reviews/               Dated audits
-scripts/                 Setup, tests, link check, ownership check and wave steps
+scripts/                 Setup, tests, link and ownership checks, wave steps, publishing
+                         permission and mandate cards
 tests/workflow/          Tests that keep these safeguards in place
 .githooks/, .github/     Pre-push check, CI, Dependabot and PR template
 ```
@@ -89,6 +91,7 @@ command. Both work with a project in any language.
 | --- | --- |
 | [`wizard/`](wizard/README.md) | Creates a new repository from your answers |
 | [`assistants/`](assistants/README.md) | What each assistant needs to be your coordinator |
+| [`hooks/`](hooks/refresh.json) | An optional reminder for Codex and Claude Code |
 | [`docs/workflow.md`](docs/workflow.md) | Roles, handoffs, gates and the files that carry them |
 | [`docs/lessons.md`](docs/lessons.md) | The problem behind each rule |
 | [`docs/adopting.md`](docs/adopting.md) | How to start a project or add this to one you have |

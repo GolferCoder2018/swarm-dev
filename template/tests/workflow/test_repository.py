@@ -35,6 +35,8 @@ class RepositoryRules(unittest.TestCase):
             "scripts/setup.sh",
             "scripts/test.sh",
             "scripts/wave.py",
+            "scripts/mandate.py",
+            "scripts/publishing.py",
             ".githooks/pre-push",
         ):
             self.assertTrue(os.access(ROOT / path, os.X_OK), path)

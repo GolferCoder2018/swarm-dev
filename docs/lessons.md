@@ -49,6 +49,9 @@ on one codebase.
 | TIK finished but TOK never started, and nobody noticed. | Every start needs a receipt. Every waiting track has a reason and a trigger. |
 | A sent message was taken as proof that work had started. | Check the agent's actual state. |
 | An approval passed on by the coordinator was refused by the agent's own tools. | Never work around it. Ask the owner to approve that exact action in the agent's chat. |
+| Agents waited for approval before every push. | The owner can give one standing permission for track branches and draft PRs, after the project passes a check. |
+| A safety reviewer ignored permission passed on by the coordinator. | Put standing permission in `AGENTS.md`. Codex's [published rules](https://github.com/openai/codex/blob/main/codex-rs/prompts/templates/guardian/policy_template.md) trust that file and the owner's messages, but not other files. |
+| Agents drifted from their job in long chats. | They reread a numbered mandate card, and the coordinator is warned when it is old. Prefer a fresh chat per assignment. |
 | The state lived in one assistant's memory and chats. | Keep a state record outside it, with handover steps. |
 | Progress updates repeated an old score. | Count requirements with evidence, and compare with the last scorecard. A score may fall. |
 | Overlapping checks could send a notice twice or start work twice. | A script records each step, and refuses to repeat it. |
@@ -64,14 +67,18 @@ on one codebase.
 - **React to events.** Checking every few minutes works, but it's slow and can be late. PR,
   CI and agent-finished events could run `scripts/wave.py`, with checks as a backup.
 - **Make approvals travel.** An approval tied to one commit and action, with an expiry, could
-  be checked by the agent that uses it. The agent's tools would have to accept it.
+  be checked by the agent that uses it. The agent's tools would have to accept it. The standing
+  permission removes most of the need, but not for merges or deployment.
+- **Take publishing away from agents.** If tools still refuse, a small program the human installs
+  could push track branches instead.
 - **Add a shorter TIK for urgent releases.** What can be skipped safely, and who decides?
 - **Test the whole release sooner.** Several finished pieces don't prove that they work
   together. A release may need its own end-to-end check.
 
 **Questions**
 
-
+- Does every tool accept the standing permission from `AGENTS.md`? It is new, and only Codex's
+  rules have been checked.
 - Each PR now names the requirement it meets, so the human can catch drift before merging.
   Does that work, or does it become a box to tick?
 - Every FIDELITY finding is advisory. Should serious ones, such as a privacy or safety

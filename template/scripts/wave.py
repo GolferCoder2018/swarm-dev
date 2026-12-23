@@ -16,7 +16,6 @@ import argparse
 import contextlib
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -27,9 +26,9 @@ try:
 except ImportError:
     sys.exit("wave: needs Python 3.11 or later. Try python3.12 scripts/wave.py")
 
-ROOT = Path(__file__).resolve().parents[1]
-SETTINGS = "docs/coordination/settings.toml"
-OWNERSHIP = "docs/track_ownership.toml"
+import mandate
+from shared import OWNERSHIP, ROOT, SETTINGS, Refused, command, latest_main, read
+
 # The wave's states, and the steps that move between them: step -> (from, to).
 #   IDLE -> TIK -> REVIEW -> TOK -> IDLE
 # REVIEW means the TIK PR is waiting for the owner to merge it.
@@ -45,21 +44,16 @@ MOVES = {
 AGENT_MOVES = {
     "start": ({"queued"}, "starting"),
     "confirm": ({"starting", "unverified"}, "running"),
+    "refresh": ({"running"}, "running"),
     "end": ({"queued", "starting", "running", "unverified"}, "ended"),
     "retry": ({"starting", "unverified", "ended"}, "queued"),
 }
 ACTIVE = {"starting", "running", "unverified"}
 DELIVERED = {"report", "pr", "change"}
+# Steps that keep a record but don't move work forward.
+NOT_PROGRESS = {"notice", "summary", "refresh"}
 UNFINISHED = {"blocker", "missing", "stopped"}
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-
-
-class Refused(Exception):
-    """The step isn't allowed yet. Holds every reason."""
-
-    def __init__(self, *reasons: str):
-        super().__init__("\n".join(reasons))
-        self.reasons = reasons
 
 
 class Held(Refused):
@@ -123,27 +117,24 @@ def closed_until(contact: dict) -> str | None:
 # What the project and GitHub say
 
 
-def command(*args: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GH_PROMPT_DISABLED": "1"}
-    try:
-        return subprocess.run(
-            args, cwd=ROOT, env=env, check=False, capture_output=True, text=True, timeout=60
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired) as error:
-        return subprocess.CompletedProcess(args, 1, "", str(error))
-
-
 def from_main(page: str) -> dict:
     """Read a TOML file from the main branch, so a branch can't loosen its own rules."""
-    if command("git", "remote", "get-url", "origin").returncode:
-        return tomllib.loads((ROOT / page).read_text(encoding="utf-8"))
-    if command("git", "fetch", "--quiet", "origin").returncode:
-        raise Refused("can't fetch main, so the current settings are unknown")
-    for ref in ("origin/HEAD", "origin/main"):
-        result = command("git", "show", f"{ref}:{page}")
-        if not result.returncode:
-            return tomllib.loads(result.stdout)
-    raise Refused(f"{page} isn't on the main branch yet. Merge the setup first.")
+    text = read(page, latest_main()[0])
+    if text is None:
+        raise Refused(f"{page} isn't on the main branch yet. Merge the setup first.")
+    return tomllib.loads(text)
+
+
+def current_cards(roles: list[str]) -> dict[str, str]:
+    """Return the number of each role's mandate card on main, where it can be read."""
+    if not roles:
+        return {}
+    try:
+        ref = latest_main(strict=False)[0]
+    except Refused:
+        return {}
+    found = {role: mandate.card(role, ref) for role in roles}
+    return {role: card[0] for role, card in found.items() if card}
 
 
 def github(path: str) -> dict:
@@ -354,8 +345,21 @@ def start(state: dict, args: argparse.Namespace) -> str:
 
 
 def confirm(state: dict, args: argparse.Namespace) -> str:
-    state["agents"][args.role].update(run=args.run, since=now())
+    agent = state["agents"][args.role]
+    agent.update(run=args.run, since=now())
+    if not args.card:
+        return f"{args.role} is running. Ask for its mandate card, then record it with refresh."
+    agent.update(card=args.card, refreshed=now())
     return f"{args.role} is running."
+
+
+def refresh(state: dict, args: argparse.Namespace) -> str:
+    current = current_cards([args.role]).get(args.role, args.card)
+    require(
+        (args.card == current, f"the current card is {current}. Have {args.role} read it again.")
+    )
+    state["agents"][args.role].update(card=args.card, refreshed=now())
+    return f"{args.role} has read its current mandate."
 
 
 def end(state: dict, args: argparse.Namespace) -> str:
@@ -481,7 +485,7 @@ def next_step(state: dict) -> str:
     return f"wait for {', '.join(running)} to end" if running else "close"
 
 
-def warnings(state: dict, checks: dict) -> list[str]:
+def warnings(state: dict, checks: dict, cards: dict[str, str]) -> list[str]:
     """Point out what has taken too long, using the limits in the settings."""
 
     def minutes(moment: str) -> int:
@@ -493,8 +497,17 @@ def warnings(state: dict, checks: dict) -> list[str]:
         for role in in_state(state, "starting")
         if minutes(state["agents"][role]["since"]) >= checks["confirm_start_within_minutes"]
     ]
-    # A message isn't progress.
-    moves = [entry for entry in state["log"] if entry["step"] not in ("notice", "summary")]
+    # Settings from before mandate cards don't have this limit.
+    limit = checks.get("refresh_mandate_after_minutes")
+    for role in in_state(state, "running") if limit else []:
+        agent = state["agents"][role]
+        if "card" not in agent:
+            found.append(f"{role} hasn't reported its mandate card")
+        elif agent["card"] != cards.get(role, agent["card"]):
+            found.append(f"{role}'s mandate has changed. Send it a refresh")
+        elif (age := minutes(agent["refreshed"])) >= limit:
+            found.append(f"{role} last read its mandate {age} minutes ago. Send it a refresh")
+    moves = [entry for entry in state["log"] if entry["step"] not in NOT_PROGRESS]
     quiet = minutes(moves[-1]["at"])
     stuck = state["phase"] != "IDLE" and not in_state(state, "running")
     if stuck and quiet >= checks["stalled_after_minutes"]:
@@ -522,7 +535,8 @@ def show(state: dict) -> str:
         when = f"until {until}" if until else "ready. Run summary to send them as one."
         lines.append(f"Held:        {len(held)} for the owner, {when}")
         lines += [f"  {message['kind']}: {message['about']}" for message in held]
-    lines += [f"Warning:     {warning}" for warning in warnings(state, settings["checks"])]
+    cards = current_cards(in_state(state, "running"))
+    lines += [f"Warning:     {warning}" for warning in warnings(state, settings["checks"], cards)]
     return "\n".join([*lines, f"Next:        {next_step(state)}"])
 
 
@@ -570,7 +584,21 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
         ("--main", {"help": "the main commit, when using --seen"}),
     )
     add("start", start, "check that an agent may start, just before you start it", role, override)
-    add("confirm", confirm, "record that you saw it running", role, ("--run", need("run ID")))
+    add(
+        "confirm",
+        confirm,
+        "record that you saw it running",
+        role,
+        ("--run", need("run ID")),
+        ("--card", {"help": "the mandate card in its start receipt"}),
+    )
+    add(
+        "refresh",
+        refresh,
+        "record that a running agent has read its mandate again",
+        role,
+        ("--card", need("the card it reported")),
+    )
     add(
         "end",
         end,

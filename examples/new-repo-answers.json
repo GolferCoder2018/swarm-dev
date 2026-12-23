@@ -55,6 +55,8 @@
   "contact_days": ["mon", "tue", "wed", "thu", "fri"],
   "urgent_messages": ["decision_request"],
   "draft_prs": "allowed",
+  "agent_tools": ["codex"],
+  "refresh_minutes": 90,
   "parallel_tracks": 2,
   "check_minutes": 10,
   "stalled_minutes": 45,

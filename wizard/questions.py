@@ -1,12 +1,16 @@
 """The questions the wizard asks, and the rules an answer must meet."""
 
 import re
+import sys
 import tomllib
 from dataclasses import asdict, dataclass
 from datetime import date
 from fnmatch import fnmatchcase
 from pathlib import Path
 from zoneinfo import available_timezones
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "template/scripts"))
+import publishing
 
 RESERVED = {"architecture", "fidelity", "integrator", "recorder", "track", "readme"}
 TEMPLATE_MAP = Path(__file__).resolve().parents[1] / "template/docs/track_ownership.toml"
@@ -46,6 +50,8 @@ class Question:
     required: bool = False
     fields: tuple[Field, ...] = ()
     choices: tuple[str, ...] = ()
+    # The owner has to answer this one. An agent must never fill it in or assume it.
+    owner_only: bool = False
     # What waits on this answer. Unanswered questions with a value are recorded as open.
     needed_for: str = ""
 
@@ -208,12 +214,43 @@ QUESTIONS = (
         choices=("mon", "tue", "wed", "thu", "fri", "sat", "sun"),
     ),
     Question(
+        "github_repo",
+        "Coordination",
+        "Which GitHub repository will hold this project?",
+        "Such as my-name/my-project. It must already exist. Skip this if it doesn't yet.",
+    ),
+    Question(
         "draft_prs",
         "Coordination",
-        "May agents open draft PRs for assigned work without asking each time?",
-        "Choose allowed or ask. Merging, deploying and spending always need you. "
-        "If skipped, they ask.",
+        "May agents push their own branches and open draft PRs without asking each time?",
+        "Choose allowed or ask. It needs a GitHub repository you administer. Merging, "
+        "deploying and spending always need you. If skipped, they ask.",
         choices=("ask", "allowed"),
+        owner_only=True,
+    ),
+    Question(
+        "public_pushes",
+        "Coordination",
+        "If that repository is public, may agents still push without asking?",
+        "Everyone can read what they push. If skipped, no.",
+        choices=("no", "yes"),
+        owner_only=True,
+    ),
+    Question(
+        "agent_tools",
+        "Coordination",
+        "Will your agents run in Codex or Claude Code?",
+        "These can remind an agent of its job when a chat starts or is condensed. The tool "
+        "may ask you to trust the hook. Skip this for other tools.",
+        kind="list",
+        choices=("codex", "claude"),
+    ),
+    Question(
+        "refresh_minutes",
+        "Coordination",
+        "After how many minutes should a working agent reread its instructions?",
+        "If skipped, 120.",
+        kind="number",
     ),
     Question(
         "parallel_tracks",
@@ -336,6 +373,8 @@ def applies(question: Question, answers: dict) -> bool:
         return "architecture_file" not in answers
     if question.id == "license_holder":
         return answers.get("license") == "MIT"
+    if question.id == "public_pushes":
+        return "github_repo" in answers and answers.get("draft_prs") == "allowed"
     return question.id not in AFTER_HOURS or "contact_hours" in answers
 
 
@@ -344,10 +383,10 @@ def as_json() -> dict:
     return {
         "how_to_answer": (
             "Write a JSON object that maps question ids to answers. Leave out anything you "
-            "don't know. Add an 'assumptions' list for anything you decided without being told."
+            "don't know. Only the owner may answer questions marked owner_only. Add an 'assumptions' list for anything you decided without being told."
         ),
         "questions": [
-            {key: value for key, value in asdict(question).items() if value not in ("", ())}
+            {key: value for key, value in asdict(question).items() if value not in ("", (), False)}
             for question in QUESTIONS
         ],
     }
@@ -482,6 +521,9 @@ def problems(answers: dict, require_all: bool = True) -> list[tuple[str, str]]:
     for name in AFTER_HOURS:
         if name in answers and "contact_hours" not in answers:
             found.append((name, "needs contact_hours"))
+    repo = None if "github_repo" in broken else answers.get("github_repo")
+    if repo and not publishing.repository_name(repo):
+        found.append(("github_repo", "must look like owner/name, on github.com"))
     if "time_zone" in answers and "time_zone" not in broken and not time_zone(answers["time_zone"]):
         found.append(("time_zone", f"{answers['time_zone']!r} is not a known time zone"))
     if "urgent_messages" in answers and not broken & {"urgent_messages", "reports"}:

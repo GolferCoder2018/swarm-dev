@@ -10,11 +10,13 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from questions import QUESTIONS, contact_hours, time_zone, track_key, track_paths
+from questions import QUESTIONS, contact_hours, publishing, time_zone, track_key, track_paths
 
 SWARM_DEV = Path(__file__).resolve().parents[1]
 TEMPLATE = SWARM_DEV / "template"
 ASSISTANTS = SWARM_DEV / "assistants"
+HOOK = SWARM_DEV / "hooks/refresh.json"
+HOOK_PAGES = {"codex": ".codex/hooks.json", "claude": ".claude/settings.json"}
 OTHER_NAMES = {"dots": "dot", "openaidot": "dot", "clawdbot": "openclaw", "moltbot": "openclaw"}
 
 
@@ -304,10 +306,10 @@ class Project:
                 self.answers.get("contact_days")
             ),
             "urgent = []": self.answers.get("urgent_messages"),
-            'open_draft_pr = "ask"': self.answers.get("draft_prs"),
             "max_parallel_tok = 3": self.answers.get("parallel_tracks"),
             "every_minutes = 5": self.answers.get("check_minutes"),
             "stalled_after_minutes = 30": self.answers.get("stalled_minutes"),
+            "refresh_mandate_after_minutes = 120": self.answers.get("refresh_minutes"),
             'send = ["phase_update", "decision_request", "merge_notice", "scorecard"]': (
                 self.answers.get("reports")
             ),
@@ -319,6 +321,10 @@ class Project:
                 for old, new in changes.items()
             ),
         )
+        for tool in self.answers.get("agent_tools", []):
+            page = self.root / HOOK_PAGES[tool]
+            page.parent.mkdir(exist_ok=True)
+            shutil.copyfile(HOOK, page)
         if name:
             page = "docs/coordination/assistant.md"
             if known := assistant_page(name):
@@ -432,14 +438,51 @@ def run(command: list[str], folder: Path, env: dict | None = None) -> None:
         raise WizardError(f"{' '.join(command)} failed in the new project:\n{output}")
 
 
-def create(target: Path, answers: dict) -> None:
-    """Build and check the project in a temporary folder, then move it into place."""
+def ready_to_publish(answers: dict) -> tuple[dict | None, bool, list[str]]:
+    """Ask GitHub about the repository, if one was named.
+
+    Returns its facts, whether agents may publish without asking, and what to tell the owner.
+    """
+    wanted, name = answers.get("draft_prs") == "allowed", answers.get("github_repo")
+    if not name:
+        later = "Agents will ask before each push, because no GitHub repository was named."
+        return None, False, [later] if wanted else []
+    facts, found = publishing.check_repository(publishing.repository_name(name))
+    missing = [text for state, text in found if state == "missing"]
+    if facts and facts["public"] and wanted and answers.get("public_pushes") != "yes":
+        missing.append("it is public, and public_pushes isn't yes")
+    notes = [f"GitHub: {text}." for state, text in found if state != "ok"]
+    if facts and publishing.github(f"repos/{facts['name']}/commits?per_page=1")[0]:
+        notes.append(
+            f"{facts['name']} already has commits, so a first push would be refused. Use an empty "
+            "repository, or follow docs/adopting.md in swarm-dev to add this to it."
+        )
+    allowed = wanted and not missing
+    if wanted and missing:
+        why = missing[-1] if facts else "the repository couldn't be checked"
+        notes.append(f"Agents will ask before each push: {why}.")
+    return facts, allowed, notes
+
+
+def connect(root: Path, facts: dict, env: dict) -> None:
+    """Name the repository as origin. Nothing is sent to it."""
+    protocol = publishing.command("gh", "config", "get", "git_protocol").stdout.strip()
+    address = facts["ssh_url"] if protocol == "ssh" else facts["clone_url"]
+    run(["git", "remote", "add", "origin", address], root, env)
+
+
+def create(target: Path, answers: dict) -> tuple[bool, list[str]]:
+    """Build and check the project in a temporary folder, then move it into place.
+
+    Returns whether agents may publish without asking, and what the owner should know.
+    """
     target = target.expanduser().resolve()
     if target.exists() and (not target.is_dir() or any(target.iterdir())):
         raise WizardError(
             f"{target} already has files in it. Choose a new folder. To add the template to an "
             "existing project, see docs/adopting.md."
         )
+    facts, allowed, notes = ready_to_publish(answers)
     target.parent.mkdir(parents=True, exist_ok=True)
     # Git hooks can set GIT_DIR, which would point these commands at another repository.
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
@@ -448,10 +491,15 @@ def create(target: Path, answers: dict) -> None:
         root = Path(folder) / "project"
         shutil.copytree(TEMPLATE, root, ignore=shutil.ignore_patterns("__pycache__", ".ruff_cache"))
         Project(root, answers).write()
+        if allowed:
+            publishing.write(root, facts)
         run(["git", "init", "-b", "main"], root, env)
+        if facts:
+            connect(root, facts, env)
         run(["git", "add", "-A"], root, env)
         run(["bash", "scripts/setup.sh"], root, env)
         run(["bash", "scripts/test.sh"], root, env)
         if target.exists():
             target.rmdir()
         root.rename(target)
+    return allowed, notes

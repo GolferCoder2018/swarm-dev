@@ -15,7 +15,8 @@ Your prompt names your track. If it doesn't, use the name of your clone folder,
 | [API](API.md) | `api` | TOK | Sample track. Replace it. |
 | [WEB](WEB.md) | `web` | TOK | Sample track. Replace it. |
 
-Your start message comes from COORDINATOR, or from the owner if there isn't one. Reply with
+Your start message comes from COORDINATOR, or from the owner if there isn't one. Read your
+[mandate card](../../AGENTS.md#refresh-your-mandate), then reply with
 a [start receipt](../coordination/messages.md#start-receipt) before you begin.
 
 Use the [template](TRACK_TEMPLATE.md) to add a track.
@@ -38,8 +39,8 @@ COORDINATOR, FIDELITY, RECORDER and INTEGRATOR follow their own briefs. For TOK 
    ```
 
 6. Add your [progress file](../progress/README.md).
-7. Send your [final report](../coordination/messages.md#final-report) and stop. Publish only if
-   you were asked to.
+7. Send your [final report](../coordination/messages.md#final-report) and stop. Publish only as
+   [AGENTS.md](../../AGENTS.md#standing-permission-to-publish) allows.
 
 A queue item is done when the brief lists it under **Done**, a PR from its branch has
 merged, or its progress file is on main.

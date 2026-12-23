@@ -35,6 +35,10 @@ ones.
    Track keys use lowercase letters only.
 7. **Coordination.** Set who may do what in `docs/coordination/settings.toml`. To use an
    assistant as your main contact, follow [its page](../assistants/README.md#use-one).
+   To let agents publish without asking each time, run `scripts/publishing.py check` once the
+   project is on GitHub, then `allow`.
+   To remind agents of their job automatically, copy [the hook](../hooks/refresh.json) to
+   `.codex/hooks.json` or `.claude/settings.json`.
 8. **Tests.** Add your linters and tests to `scripts/test.sh`, with network access blocked.
 9. **Security contact,** in `SECURITY.md`, and your own `LICENSE`.
 

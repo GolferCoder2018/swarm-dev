@@ -52,6 +52,15 @@ REVIEW, TOK and back to IDLE. It checks merges and CI on GitHub itself. The huma
 an exception, which is logged. See the
 [full list of steps](../template/docs/coordination/state.md#the-state-machine).
 
+Two scripts deal with the most common stalls:
+
+- `scripts/publishing.py` checks that a project is ready, then writes the human's standing
+  permission to push track branches and open draft PRs. It goes in `AGENTS.md`, because agents'
+  tools may not accept it from the coordinator or from another file.
+- `scripts/mandate.py` prints a numbered card with an agent's job, files, limits and assignment.
+  Agents read it at the start, after their chat is condensed and before they publish. The state
+  machine warns when a card is missing, old or overdue.
+
 A test checks the settings. Merging, deploying, spending, using real data, changing access
 and deleting data can never be set to run without the human.
 

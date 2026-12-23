@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "wizard"))
 
 import new_repo
+import publishing
 from generate import assistant_page
 from questions import BY_ID, QUESTIONS, contact_hours, problems, time_zone
 
@@ -30,6 +31,7 @@ MINIMAL = {
     "requirements": [{"name": "Save", "must": "Save a note.", "check": "Reload and see it."}],
     "milestones": [{"outcome": "Someone can save a note", "check": "Save one."}],
 }
+WANTED = {**MINIMAL, "github_repo": "https://github.com/sam/notes", "draft_prs": "allowed"}
 # Pages whose placeholders stay on purpose: forms to copy, and naming patterns.
 FORMS = {
     "docs/tracks/TRACK_TEMPLATE.md",
@@ -130,8 +132,14 @@ class Creating(WizardTest):
         self.assertEqual(contact["time_zone"], "America/Los_Angeles")
         self.assertEqual(contact["days"], EXAMPLE["contact_days"])
         self.assertEqual(contact["urgent"], ["decision_request"])
-        self.assertEqual(settings["authority"]["open_draft_pr"], "allowed")
+        # The example wants draft PRs without asking, but names no repository to check.
+        self.assertEqual(settings["authority"]["open_draft_pr"], "ask")
+        self.assertIn("no GitHub repository was named", output)
+        self.assertIn("run scripts/publishing.py check, then allow", output)
         self.assertEqual(settings["authority"]["merge"], "owner")
+        self.assertEqual(settings["checks"]["refresh_mandate_after_minutes"], 90)
+        self.assertIn("scripts/mandate.py", self.read(".codex/hooks.json"))
+        self.assertFalse((self.target / ".claude").exists())
         self.assertEqual(settings["phases"]["max_parallel_tok"], 2)
         self.assertEqual(settings["checks"]["every_minutes"], 10)
         self.assertEqual(settings["checks"]["stalled_after_minutes"], 45)
@@ -179,6 +187,81 @@ class Creating(WizardTest):
         self.assertEqual(list(self.folder.rglob("hacked*")), [])
 
 
+class StandingPermission(WizardTest):
+    """What the wizard does with GitHub's answers, which are made up here."""
+
+    def create_with(self, answers, repo=None, **change):
+        known = {
+            "full_name": "sam/notes",
+            "default_branch": "main",
+            "private": True,
+            "archived": False,
+            "clone_url": "https://github.com/sam/notes.git",
+            "ssh_url": "git@github.com:sam/notes.git",
+            "permissions": {"admin": True, "push": True},
+            **change,
+        }
+
+        def github(path):
+            if repo == "missing":
+                return None, "Not Found (HTTP 404)"
+            if "/commits" in path:
+                return ([{}], "") if repo == "used" else (None, "Git Repository is empty.")
+            return ([] if "/rules/" in path else {**known, "protected": False}), ""
+
+        with mock.patch.object(publishing, "github", github):
+            code, output = self.create(answers)
+        self.assertEqual(code, 0, output)
+        settings = tomllib.loads(self.read("docs/coordination/settings.toml"))
+        return settings["authority"]["open_draft_pr"], publishing.current(self.target), output
+
+    def origin(self):
+        return subprocess.run(
+            ["git", "remote", "get-url", "origin"],
+            cwd=self.target,
+            check=False,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    def test_a_ready_repository_gets_it(self):
+        choice, text, output = self.create_with(WANTED)
+        self.assertEqual(choice, "allowed")
+        self.assertIn("https://github.com/sam/notes.\nIt is private", text)
+        self.assertIn("It speaks for you", output)
+        self.assertIn("main isn't protected", output)
+        self.assertIn("sam/notes", self.origin())
+        self.assertNotIn("already has commits", output)
+
+    def test_a_missing_repository_does_not(self):
+        choice, text, output = self.create_with(WANTED, repo="missing")
+        self.assertEqual((choice, text), ("ask", publishing.OFF))
+        self.assertIn("can't read sam/notes", output)
+        self.assertEqual(self.origin(), "")
+
+    def test_a_public_repository_needs_its_own_yes(self):
+        choice, text, output = self.create_with(WANTED, private=False)
+        self.assertEqual((choice, text), ("ask", publishing.OFF))
+        self.assertIn("public_pushes isn't yes", output)
+
+    def test_a_public_repository_with_a_yes_gets_it(self):
+        choice, text, _ = self.create_with({**WANTED, "public_pushes": "yes"}, private=False)
+        self.assertEqual(choice, "allowed")
+        self.assertIn("everyone can read", text)
+
+    def test_it_is_never_given_unasked(self):
+        answers = {**MINIMAL, "github_repo": "sam/notes"}
+        choice, text, output = self.create_with(answers, repo="used")
+        self.assertIn("already has commits", output)
+        self.assertEqual((choice, text), ("ask", publishing.OFF))
+
+    def test_agents_can_see_that_only_the_owner_may_answer(self):
+        questions = {q["id"]: q for q in new_repo.as_json()["questions"]}
+        for name in ("draft_prs", "public_pushes"):
+            self.assertTrue(questions[name]["owner_only"])
+        self.assertNotIn("owner_only", questions["name"])
+
+
 class Refusing(WizardTest):
     def test_existing_files_are_never_touched(self):
         self.target.mkdir()
@@ -221,6 +304,8 @@ class Refusing(WizardTest):
                 },
                 "merge_notice is not in reports",
             ),
+            "repository": ({"github_repo": "my project"}, "owner/name"),
+            "tool": ({"agent_tools": ["vim"]}, "vim is not one of"),
             "bad license": ({"license": "WTF"}, "must be one of"),
             "missing holder": ({"license": "MIT"}, "required for the MIT license"),
             "missing field": ({"tracks": [{"name": "api"}]}, "needs covers"),
@@ -296,7 +381,7 @@ class Asking(WizardTest):
         *("Someone can save", "Save one.", "", "", "", "n"),
         # No gates. Release, coordination, commands, contact and license are skipped.
         "n",
-        *("",) * 13,
+        *("",) * 16,
     )
 
     def test_a_person_can_answer_and_create(self):

@@ -68,6 +68,7 @@ class Coordination(unittest.TestCase):
             checks["every_minutes"],
             checks["stalled_after_minutes"],
             checks["confirm_start_within_minutes"],
+            checks["refresh_mandate_after_minutes"],
             *checks["after_owner_message"],
         ):
             self.assertIs(type(value), int)

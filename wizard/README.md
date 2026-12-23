@@ -4,8 +4,8 @@ Answer questions about your project and get a repository set up from the
 [template](../template/README.md). Your North Star, architecture, requirements, tracks and
 rollout plan are already in the right documents. It needs Git and Python 3.11 or later.
 
-It runs on your computer and sends nothing anywhere. It never commits, pushes or creates a
-GitHub repository.
+It runs on your computer. It never commits, pushes or creates a GitHub repository. If you name
+one, it asks GitHub about it through the `gh` command, and sends nothing else.
 
 ## For people
 
@@ -39,6 +39,8 @@ You are preparing decisions for the owner, not making them.
    a good one. Always confirm the North Star, what the project must never become, the
    milestones and the gates.
 4. **Write the answers file.** Follow the [example](../examples/new-repo-answers.json).
+   - Ask the owner every question marked `owner_only`, in their words. Never answer one
+     yourself or list it as an assumption.
    - Leave out what nobody knows. The wizard records it as an open question.
    - Never invent a date, a security contact, a license or an approval. Don't name yourself
      as the coordinator unless the owner asks.
@@ -70,11 +72,36 @@ Exit code 0 means done, 1 means something needs fixing, and 2 means the command 
 | Tracks | Parts that can be built separately, and their files | `docs/tracks/`, `docs/track_ownership.toml` |
 | Requirements | What it must do, with a check for each | `docs/requirements.md` |
 | Rollout | Milestones, target dates, approvals, release steps | `docs/roadmap.md`, `docs/decisions.md`, `docs/repository-guide.md` |
-| Coordination | Which assistant is your main contact, contact hours, time zone and days, urgent messages, draft PRs, parallel tracks, how often to check, when to warn you, which messages to send | `docs/coordination/` |
+| Coordination | Which assistant is your main contact, contact hours, time zone and days, urgent messages, GitHub repository, publishing without asking, parallel tracks, refreshing agents, how often to check, when to warn you, which messages to send | `docs/coordination/`, `AGENTS.md`, `.codex/`, `.claude/` |
 | Working on it | Commands, security contact, license | `README.md`, `scripts/`, `SECURITY.md`, `LICENSE` |
 
 Names, summary, North Star, limits, tracks, requirements and milestones are needed. The
 rest can wait.
+
+## Letting agents publish without asking
+
+Agents often stall because each push needs your approval in their own chat. If you choose
+`allowed`, the wizard writes a standing permission to `AGENTS.md`, in your name. It covers each
+track's own branches and draft PRs in one repository, and nothing else.
+
+It checks these first, and leaves the permission out if one is missing:
+
+| Check | If it fails |
+| --- | --- |
+| You named a GitHub repository that exists | Agents ask. Run `scripts/publishing.py allow` later. |
+| Your `gh` account administers it and can push | Agents ask, and it says why |
+| It is private, or you accepted public pushes | Agents ask |
+| The main branch is protected | Only a warning, because GitHub may need a paid plan |
+
+It also names the repository as `origin` in the new project. Read the section in `AGENTS.md`
+before you commit it, because it speaks for you.
+
+## Keeping agents on their job
+
+Every project gets `scripts/mandate.py`, which prints an agent's job, files, limits and
+assignment. Agents reread it at set moments, and the coordinator is warned when one is overdue.
+If you choose Codex or Claude Code, a [hook](../hooks/refresh.json) also runs it whenever a chat
+starts or is condensed. The tool may ask you to trust the hook first.
 
 ## If something goes wrong
 

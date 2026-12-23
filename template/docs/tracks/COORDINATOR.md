@@ -31,7 +31,8 @@ These hold whichever assistant has the job. Everything else can be changed.
 
 ## Each time you wake up
 
-1. Read the settings on the main branch, and run `scripts/wave.py status`.
+1. Read your own card with `scripts/mandate.py coordinator`, read the settings on the main
+   branch, and run `scripts/wave.py status`.
 2. Check agents, PRs, main and CI. Correct the record if it is wrong.
 3. Run the next step in `scripts/wave.py`. If it is allowed, do it once.
 4. If it is refused, wait or ask the owner. Don't edit the state record to get past it.
@@ -44,6 +45,18 @@ exception. If you can't run it, follow the same table by hand.
 
 Pass each stage's original report to the next one, not a summary of it. Use the
 [message templates](../coordination/messages.md) for every start, update and decision.
+
+## Keep agents on their mandate
+
+- Start a new chat for each assignment when you can. The project files hold the history, so a
+  fresh agent loses little and can't drift.
+- Record the card number from each start receipt with `confirm --card`.
+- When `status` says a mandate has changed or is due, send a
+  [refresh](../coordination/messages.md#refresh-a-mandate) and record the answer with `refresh`.
+- Before each TIK, run `scripts/publishing.py check`. If the permission no longer fits the
+  repository, stop publishing and tell the owner.
+
+A refresh reminds an agent. It doesn't prove the agent complies, so still check its files and PR.
 
 ## When something goes wrong
 

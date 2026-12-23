@@ -36,9 +36,20 @@ Files: <paths you may change>
 Depends on: <interface or PR, or none>
 Leave out: <deferred work>
 Check: <tests, including the failure case>
-Publishing: <open one draft PR, or stop with a tested local change>
+Publishing: <open one draft PR, under the standing permission or an approval, or stop with a
+  tested local change>
 Stop when: <the result is tested, or you have a specific blocker>
 Reply with a start receipt first.
+```
+
+### Refresh a mandate
+
+```text
+<project> | <wave> | <ROLE> | Refresh
+Finish the command you are running. Then run python scripts/mandate.py <track>, and compare
+the card with your work.
+Reply with: the card number, your assignment in one sentence, and anything you did outside it.
+If your work no longer matches, stop and say so. Otherwise continue.
 ```
 
 ## From agents
@@ -48,6 +59,7 @@ Reply with a start receipt first.
 ```text
 <ROLE> | <wave> | STARTED, QUEUED or BLOCKED
 Chat or run: <ID>
+Mandate card: <number from scripts/mandate.py>
 Starting commit: <commit>
 Workspace and branch: <where>
 Scope as I understand it: <one sentence>
@@ -58,6 +70,7 @@ If not started: <why, and what would start it>
 
 ```text
 <ROLE> | <wave> | <tested PR, tested local change, report or blocker>
+Mandate card: <number you read last>
 What changed: <summary>
 Files: <paths>
 Branch, commit and PR: <references, or none>

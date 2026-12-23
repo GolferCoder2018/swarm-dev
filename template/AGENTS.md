@@ -10,6 +10,19 @@ belong in the [repository guide](docs/repository-guide.md).
 3. Use the [document index](docs/README.md) to find the requirements for your change.
 4. Check `git status`, and leave changes you didn't make alone.
 
+## Refresh your mandate
+
+Long chats drift, and condensing one can drop your instructions. Run this when you start,
+when your chat has been condensed or resumed, before you publish, and when COORDINATOR asks:
+
+```bash
+python scripts/mandate.py YOUR-TRACK
+```
+
+It prints your job, files, limits, assignment and when to stop, from the main branch. Compare
+it with what you are doing. If it says your work is out of scope, stop and report it. If you
+can't run it, reread this file and your brief.
+
 ## Scope
 
 - Work on exactly one track. Edit only files it owns in `docs/track_ownership.toml`.
@@ -29,15 +42,21 @@ belong in the [repository guide](docs/repository-guide.md).
 
 - Never push to the main branch or approve a PR. Merge only if the owner approved that
   exact merge.
-- Commit, push or open a PR only when your assignment says to.
+- Commit locally as you work. Push or open a PR only if the owner approved it, or the
+  standing permission below covers it.
 - Every PR adds one [progress file](docs/progress/README.md).
 - Leave shared status in the [roadmap](docs/roadmap.md) to RECORDER and INTEGRATOR.
+
+## Standing permission to publish
+
+None. The owner approves each push and each PR.
 
 ## Never without the owner's explicit approval
 
 Deploy, spend money, use credentials or real user data, change access, or delete data.
 COORDINATOR can pass on the owner's approval, but can't give one. An approval covers one
-exact action.
+exact action. A standing permission above covers only what it lists.
+
 Never put secrets or personal data in Git.
 
 ## Reporting

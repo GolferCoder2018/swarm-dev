@@ -1,7 +1,6 @@
 """Tests for the state machine in scripts/wave.py. GitHub's answers are made up here."""
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -13,10 +12,9 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("wave", ROOT / "scripts" / "wave.py")
-wave = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = wave
-spec.loader.exec_module(wave)
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import wave
 
 SETTINGS = {
     "phases": {"tik": ["fidelity", "recorder", "integrator"], "max_parallel_tok": 2},
@@ -48,6 +46,7 @@ class WaveTest(unittest.TestCase):
         self.record = Path(folder.name) / "state.json"
         self.settings = json.loads(json.dumps(SETTINGS))
         self.main, self.ci = "a" * 40, {}
+        self.cards = {}
         self.pr = {
             "merged": False,
             "state": "open",
@@ -63,6 +62,11 @@ class WaveTest(unittest.TestCase):
             mock.patch.object(wave, "main_branch", lambda: ("main", self.main)),
             mock.patch.object(wave, "ci_problem", lambda commit: self.ci.get(commit)),
             mock.patch.object(wave, "github", lambda path: self.pr),
+            mock.patch.object(
+                wave,
+                "current_cards",
+                lambda roles: {role: self.cards[role] for role in roles if role in self.cards},
+            ),
         ):
             patch.start()
             self.addCleanup(patch.stop)
@@ -329,6 +333,39 @@ class Record(WaveTest):
         output = self.ok("status")
         self.assertIn("fidelity has not been seen running", output)
         self.assertIn("nothing has moved", output)
+
+
+class MandateCards(WaveTest):
+    def setUp(self):
+        super().setUp()
+        self.cards = {"fidelity": "new"}
+        self.ok("start-tik")
+        self.ok("start", "fidelity")
+
+    def test_a_running_agent_must_report_its_card(self):
+        self.assertIn("mandate card", self.ok("confirm", "fidelity", "--run", "r1"))
+        self.assertIn("fidelity hasn't reported its mandate card", self.ok("status"))
+        self.refused("the current card is new", "refresh", "fidelity", "--card", "old")
+        self.ok("refresh", "fidelity", "--card", "new")
+        self.assertNotIn("Warning", self.ok("status"))
+
+    def test_an_old_card_is_noticed(self):
+        self.ok("confirm", "fidelity", "--run", "r1", "--card", "new")
+        self.assertNotIn("Warning", self.ok("status"))
+        self.cards["fidelity"] = "newer"
+        self.assertIn("fidelity's mandate has changed", self.ok("status"))
+
+    def test_a_refresh_comes_due(self):
+        self.ok("confirm", "fidelity", "--run", "r1", "--card", "new")
+        state = self.state()
+        state["agents"]["fidelity"]["refreshed"] = "2020-01-01T00:00:00Z"
+        self.record.write_text(json.dumps(state), encoding="utf-8")
+        self.assertIn("fidelity last read its mandate", self.ok("status"))
+        self.ok("refresh", "fidelity", "--card", "new")
+        self.assertNotIn("Warning", self.ok("status"))
+
+    def test_only_a_running_agent_can_be_refreshed(self):
+        self.refused("fidelity is starting", "refresh", "fidelity", "--card", "new")
 
 
 class ContactHours(WaveTest):

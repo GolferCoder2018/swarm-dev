@@ -39,6 +39,7 @@ checks them.
 | `start-tik` | Main's CI passed, and main has changed or you give a reason |
 | `start <role>` | It is assigned and queued. In TIK, earlier stages have ended. In TOK, a slot is free. |
 | `confirm <role>` | It was started, and you have its run ID |
+| `refresh <role>` | It is running, and it reported the current mandate card |
 | `end <role>` | It was seen running, if it delivered something |
 | `tik-ready` | Every stage has ended, and the PR is this wave's plan with passing CI |
 | `start-tok <tracks>` | The owner merged the TIK PR, and main's CI passed |
@@ -61,13 +62,26 @@ scripts/wave.py status
 
 1. Run a step **before** you do it, such as `start api` before you message the agent.
 2. If it is allowed, do it once.
-3. When you have seen the agent running, `confirm` it.
+3. When you have seen the agent running, `confirm` it with the card from its receipt.
 4. Run `status` whenever you wake up. It shows the next step and what has taken too long.
 
 Add `--dry-run` to check a step without recording it. Use `--help` for every option.
 
 **No `gh`?** Check GitHub another way, and add `--seen "<what you saw>"`. The log keeps your
 words, so the owner can tell a checked fact from a reported one.
+
+## Mandate cards
+
+`scripts/mandate.py <role>` prints a numbered card with the role's job, files, limits,
+assignment and stopping point. The number changes when any of those, or `AGENTS.md`, change on
+the main branch.
+
+`status` warns when a running agent hasn't reported a card, has an old one, or read it longer
+ago than `refresh_mandate_after_minutes`. After a refresh, record the number it sends back:
+
+```bash
+scripts/wave.py refresh api --card <number>
+```
 
 ## Contact hours
 

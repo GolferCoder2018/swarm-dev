@@ -27,12 +27,17 @@ owns = [
   "docs/progress/archive/*",
   "scripts/check_links.py",
   "scripts/check_track_ownership.py",
+  "scripts/mandate.py",
+  "scripts/publishing.py",
   "scripts/setup.sh",
+  "scripts/shared.py",
   "scripts/wave.py",
   "src/README.md",
   "tests/README.md",
   "tests/workflow/*",
   ".githooks/*",
+  ".claude/settings.json",
+  ".codex/hooks.json",
   ".github/*",
 ]
 

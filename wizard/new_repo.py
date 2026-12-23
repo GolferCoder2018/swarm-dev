@@ -6,7 +6,8 @@ Agents:   python3 wizard/new_repo.py --questions
           python3 wizard/new_repo.py --check --answers answers.json
           python3 wizard/new_repo.py ../my-project --answers answers.json --no-input
 
-Nothing is sent anywhere. The wizard never commits, pushes or creates a GitHub repository.
+The wizard never commits, pushes or creates a GitHub repository. If you name one, it asks GitHub
+about it with the gh command, and sends nothing else.
 Exit codes: 0 done, 1 something needs fixing, 2 wrong usage, 130 stopped by the user.
 """
 
@@ -20,7 +21,7 @@ if sys.version_info < (3, 11):  # noqa: UP036 - explains the problem on an older
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from generate import WizardError, create
+from generate import WizardError, create, ready_to_publish
 from questions import QUESTIONS, Question, applies, as_json, problems
 
 
@@ -128,7 +129,7 @@ def summary(answers: dict, target: Path) -> str:
     return "\n".join(lines)
 
 
-def finish(answers: dict, target: Path, path: Path) -> str:
+def finish(answers: dict, target: Path, path: Path, allowed: bool, notes: list[str]) -> str:
     steps = [
         "Read README.md, docs/roadmap.md and docs/decisions.md, and correct anything wrong.",
         "Settle the open questions in docs/decisions.md that block your first milestone.",
@@ -137,14 +138,22 @@ def finish(answers: dict, target: Path, path: Path) -> str:
         steps.append("Approve or change the assumptions listed there as Proposed.")
     if name := answers.get("coordinator"):
         steps.append(f"Check docs/coordination/, and run the trial in assistant.md with {name}.")
+    if allowed:
+        steps.append(
+            "Read 'Standing permission to publish' in AGENTS.md. It speaks for you, so run "
+            "scripts/publishing.py ask if you don't want it."
+        )
     steps += [
         "Commit the files, and push them to a GitHub repository when you are ready.",
         "Protect the main branch, and require the Tests and Track ownership checks.",
         "Create the state record with scripts/wave.py init, then start tik-1.",
     ]
+    if answers.get("draft_prs") == "allowed" and not allowed:
+        steps.append("Once GitHub is ready, run scripts/publishing.py check, then allow.")
+    told = "".join(f"  {note}\n" for note in notes)
     numbered = "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
     return (
-        f"\nCreated {target}. Its checks pass and nothing has been committed.\n\n"
+        f"\nCreated {target}. Its checks pass and nothing has been committed.\n{told}\n"
         f"Next:\n{numbered}\n\nYour answers are in {path}."
     )
 
@@ -182,21 +191,21 @@ def main(argv: list[str] | None = None) -> int:
             details = "\n".join(f"  {name}: {text}" for name, text in found)
             raise WizardError(f"these answers need fixing:\n{details}")
         if args.check:
-            print("The answers are complete and valid.")
+            print("\n".join(["The answers are complete and valid.", *ready_to_publish(answers)[2]]))
             return 0
         if interactive:
             print(summary(answers, args.target))
             if input("\nCreate it? [Y/n] ").strip().lower().startswith("n"):
                 print(f"Nothing created. Edit {path} and run this again to continue.")
                 return 0
-        create(args.target, answers)
+        allowed, notes = create(args.target, answers)
     except WizardError as error:
         print(f"wizard: {error}", file=sys.stderr)
         return 1
     except (KeyboardInterrupt, EOFError):
         print("\nStopped. Nothing was created. Run the same command to continue.")
         return 130
-    print(finish(answers, args.target, path))
+    print(finish(answers, args.target, path, allowed, notes))
     return 0
 
 

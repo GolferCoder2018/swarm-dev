@@ -17,6 +17,8 @@ Owner  <->  COORDINATOR  <->  agents
 | Assistant | [assistant.md](assistant.md) | You switch to another assistant |
 | Messages | [messages.md](messages.md) | A report is missing something, or says too much |
 | Steps, state and handover | [state.md](state.md), `scripts/wave.py` | You add a step or a condition, or move the record |
+| Standing permission to publish | [AGENTS.md](../../AGENTS.md#standing-permission-to-publish), `scripts/publishing.py` | Agents keep waiting to push, or shouldn't any more |
+| Mandate cards | `scripts/mandate.py`, [state.md](state.md#mandate-cards) | Agents forget something the card should say |
 | Phases | [workstreams.md](../workstreams.md) | You add, remove or reorder a stage |
 
 ## Extend it
@@ -32,6 +34,26 @@ Owner  <->  COORDINATOR  <->  agents
   test for the refusal, and update the table in `state.md`.
 - **Work without an assistant:** set `assistant` to `"none"`. The owner follows the brief.
 
+## Standing permission to publish
+
+Without it, agents wait for the owner before each push and each PR. With it, they may push
+branches named after their own track and open draft PRs. Everything else still needs approval.
+
+```bash
+scripts/publishing.py check
+scripts/publishing.py allow
+```
+
+- `check` needs a GitHub repository the owner administers, a signed-in `gh`, and real tracks. It
+  warns if the repository is public or the main branch isn't protected.
+- `allow` writes the permission to `AGENTS.md` and the settings. Some tools accept it only from
+  there or from the owner's own message, not from COORDINATOR or a track brief.
+- `ask` takes it away again.
+- Only the owner decides to run `allow`, then reads the change and merges it.
+
+It can't make a tool accept the permission. If one still refuses, the owner approves in that
+agent's chat.
+
 ## Improve it
 
 Anyone can suggest a change, including an agent. COORDINATOR collects suggestions, and
@@ -42,4 +64,5 @@ INTEGRATOR considers them at the next TIK.
 3. Record it in [decisions](../decisions.md) with what you expect and when to review it.
 4. At the review, keep it, change it or undo it.
 
-The owner approves changes to the core rules, `[authority]` and `scripts/wave.py`.
+The owner approves changes to the core rules, `[authority]` `scripts/wave.py`
+and the standing permission.
