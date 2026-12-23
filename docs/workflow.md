@@ -2,12 +2,41 @@
 
 One wave is a TIK followed by a TOK. TIK decides what to build and TOK builds it.
 
+## It works like a feedback loop
+
+The spec is the setpoint and the codebase is the output. Each wave measures the error and
+corrects it:
+
+```mermaid
+flowchart LR
+  H["You<br/>North Star and decisions"] --> A["ARCHITECTURE"]
+  A -- "changes the target" --> S(["Spec"])
+  S -- "+" --> F{{"FIDELITY<br/>measures the gap"}}
+  F -- "gap" --> I["INTEGRATOR<br/>assigns fixes"]
+  I --> T["Tracks<br/>change the code"]
+  T --> C(["Codebase"])
+  C -- "−" --> F
+  C -. "Is this what I wanted?" .-> H
+```
+
+There are two loops. The inner one runs every wave and moves the code toward the spec. The outer one
+moves the spec toward what you want, and only you can start it.
+
+- **The whole gap is measured,** including requirements nobody has started. `docs/spec_gap.md` holds
+  the result, and TOK can't start while a requirement has no current measurement.
+- **The target moves only by decision.** A changed requirement must name one, and the trend shows
+  each gap that closed because the spec changed instead of the code.
+- **The target holds still during TOK.** A track can't build a requirement that ARCHITECTURE is
+  changing at the same time. It is built in the next wave.
+- **You can see whether it converges.** `scripts/spec_gap.py trend` warns when gaps stop shrinking
+  and no new spec explains it.
+
 ## Roles
 
 | Role | Phase | Question it answers | Writes | Never does |
 | --- | --- | --- | --- | --- |
 | **COORDINATOR** | Both | Is the right work moving, and does the human know? | Messages and a private state record | Set priorities, write code, approve |
-| **FIDELITY** | TIK, stage 1 | Does merged work match its specs? | Nothing. Returns a report. | Edit, assign, block |
+| **FIDELITY** | TIK, stage 1 | How far is the code from the spec? | Nothing. Returns a report. | Edit, assign, block |
 | **RECORDER** | TIK, stage 2 | What has actually merged? | Status text, Done lists, archive | Set priorities, clear gates |
 | **INTEGRATOR** | TIK, stage 3 | What should happen next? | Decisions, queues, ownership map | Write features, merge |
 | **ARCHITECTURE** | TOK | What should a change do, and how will we know? | Requirements | Write code |
@@ -18,11 +47,11 @@ One wave is a TIK followed by a TOK. TIK decides what to build and TOK builds it
 
 | Step | Who | Starts when | Produces |
 | --- | --- | --- | --- |
-| 1 | FIDELITY | The last TOK is closed and main's CI passed | Findings, each with evidence and a type |
+| 1 | FIDELITY | The last TOK is closed and main's CI passed | A measurement of each requirement, and findings with evidence |
 | 2 | RECORDER | FIDELITY reports, or says why it can't | Accurate status on the TIK branch |
 | 3 | INTEGRATOR | RECORDER hands over the branch | A decision on every finding, and assignments |
 | 4 | Human | The TIK PR is ready | A merge, which starts TOK |
-| 5 | Up to three tracks | The TIK PR is merged and main's CI passed | One tested PR each, or a documented blocker |
+| 5 | Up to three tracks | The TIK PR is merged, main's CI passed and every requirement is measured | One tested PR each, or a documented blocker |
 | 6 | Human | CI is green | Merges |
 | 7 | — | Every assigned track has reported | TOK closes |
 
@@ -81,6 +110,7 @@ Agents share no memory, so anything the next agent needs is a file.
 | `docs/progress/*.md` | What one PR changed and how it was tested | The track that opened the PR |
 | `docs/progress/*-integrator-tik-<n>.md` | One wave's findings, decisions and assignments | RECORDER, then INTEGRATOR |
 | `docs/requirements.md` | What the product must do, and how to check it | ARCHITECTURE |
+| `docs/spec_gap.md` | How far the code is from each requirement, and the trend | RECORDER from FIDELITY's report, then INTEGRATOR |
 | `docs/architecture.md` | How the system fits together | ARCHITECTURE |
 | `docs/repository-guide.md` | Setup, layout and project rules | INTEGRATOR |
 | `docs/roadmap.md` | Priorities and current status | INTEGRATOR, RECORDER for status |

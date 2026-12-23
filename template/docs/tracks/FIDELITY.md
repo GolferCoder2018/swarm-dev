@@ -1,4 +1,4 @@
-# Track FIDELITY — does the code match its specs?
+# Track FIDELITY — how far is the code from the spec?
 
 TIK, stage 1 of 3. Read-only. Use an agent that didn't build the work under review.
 
@@ -14,26 +14,33 @@ TIK, stage 1 of 3. Read-only. Use an agent that didn't build the work under revi
 `wave-review` — one report per TIK. Record the main commit you review and the last
 commit reviewed, then:
 
-1. Trace each change since the last review to its requirement.
-2. Check the reverse: requirements marked done that the code doesn't meet.
-3. Recheck every open finding from the last report.
+1. Run `scripts/spec_gap.py status`. Measure every requirement it marks `measure`: new ones, ones
+   that changed, and every gap still open. This includes requirements nobody has started.
+2. Trace each code change since the last review to its requirement, and measure those again too,
+   even if they were Met.
+3. Recheck every other open finding from the last report.
 4. Read one governing document in full, in the order of the [index](../README.md).
 5. List status text that is out of date, for RECORDER.
 
-On the first run, compare the whole codebase with every governing document. If main
-hasn't moved, do steps 3 and 4 only.
+On the first run, measure every requirement, and compare the whole codebase with every governing
+document. If main hasn't moved, do steps 1, 3 and 4 only.
 
 ## Done criteria
 
+- The report has a row for every requirement you measured, ready for the
+  [spec gap](../spec_gap.md#now): its ID, the number from `status`, a status and the evidence.
+- A requirement you couldn't check is Unverified, with the reason. Never leave one out.
 - Every finding has an ID, the requirement, the code location, evidence, impact, a
   suggested track and one type:
+  - **Not built:** no code meets the requirement yet.
   - **Code drift:** the code does something other than the requirement.
-  - **Stale document:** the code is right and the document is behind.
+  - **Stale document:** a description or status is behind. If the code does something other than
+    a requirement, that is code drift, however sensible the code looks.
   - **Missing requirement:** no document describes this behavior.
   - **Missing proof:** a claim has no test or record.
   - **Already disclosed:** it is in known gaps or decisions. Cite it.
 - Behavior claims are reproduced, or labeled unverified.
-- Documented deferrals are not reported as drift.
+- A deferred requirement keeps its row and its real status, but isn't a new finding.
 - The report lists checks run and skipped, and documents read in full or skimmed.
 - If you find nothing, say so and list what you checked.
 

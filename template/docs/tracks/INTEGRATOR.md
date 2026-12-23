@@ -12,18 +12,24 @@ including RECORDER's part of it.
 
 1. Read the FIDELITY report and spot-check RECORDER's record. If one is missing, note
    why and continue.
-2. Mark every finding assigned, fixed, deferred or rejected, and give the reason.
-3. For each track, find its open PR or first unfinished queue item. Check its gates and
+2. Mark every finding assigned, fixed, deferred or rejected, and give the reason. Fill in
+   **Decision** for every open row in the [spec gap](../spec_gap.md). You may defer a gap, but it
+   stays open and counted.
+3. Close gaps by changing the code. Assign ARCHITECTURE to add or change a requirement only when the
+   owner has decided it. Record the decision in [decisions](../decisions.md) first, in the owner's
+   words. If they haven't decided, ask with a `decision_request`. Merging this PR isn't an answer.
+4. For each track, find its open PR or first unfinished queue item. Check its gates and
    dependencies.
-4. Assign work that can run at the same time, up to `max_parallel_tok` in the
+5. Assign work that can run at the same time, up to `max_parallel_tok` in the
    [settings](../coordination/settings.toml), plus any that should
-   start when a slot frees up. Give each one an outcome, files, checks and a stopping
-   point.
-5. List the shared and new files each assignment needs. Update the map in this PR.
-6. Recommend a merge order for open PRs, with interfaces and dependencies first.
-7. Leave tracks without eligible work idle. Never invent work to fill a slot.
-8. Consider suggestions for [improving the workflow](../coordination/README.md#improve-it).
-9. Prepare the [scorecard](../coordination/messages.md#scorecard) if the settings list it.
+   start when a slot frees up. Give each one an outcome, its requirements, files, checks and a
+   stopping point. Never have a track build a requirement that ARCHITECTURE is changing in the same
+   TOK.
+6. List the shared and new files each assignment needs. Update the map in this PR.
+7. Recommend a merge order for open PRs, with interfaces and dependencies first.
+8. Leave tracks without eligible work idle. Never invent work to fill a slot.
+9. Consider suggestions for [improving the workflow](../coordination/README.md#improve-it).
+10. Prepare the [scorecard](../coordination/messages.md#scorecard) if the settings list it.
 
 ## Wave record
 
@@ -42,15 +48,16 @@ Use branch `integrator/tik-<n>` and one file,
 | --- | --- | --- | --- |
 
 ## Assignments
-| Track | State | Outcome, or reason for waiting | Files, including shared | Gate or next trigger |
-| --- | --- | --- | --- | --- |
+| Track | State | Requirements | Outcome, or reason for waiting | Files, including shared | Gate or next trigger |
+| --- | --- | --- | --- | --- | --- |
 ```
 
 List every TOK track, including the idle ones.
 
 ## Done criteria
 
-- Every finding has a decision, and every track has a state and a reason.
+- Every finding and every open gap has a decision, and every track has a state and a reason.
+- No track builds a requirement that is changing in this TOK.
 - No two assignments need the same file at the same time.
 - The TIK PR is ready for the owner. TOK starts after the owner merges it and main's CI
   passes.

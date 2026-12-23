@@ -1,6 +1,7 @@
 # Decisions and gates
 
-Only the owner approves a decision or clears a gate. Add new entries at the end.
+Only the owner approves a decision or clears a gate. Add new entries at the end. A requirement can
+cite a decision only once its status is Approved.
 
 ## Decisions
 

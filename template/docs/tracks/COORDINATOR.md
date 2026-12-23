@@ -68,6 +68,7 @@ A refresh reminds an agent. It doesn't prove the agent complies, so still check 
 | Two tracks need one file | Stop the affected work. Let the rest finish. INTEGRATOR settles it once TOK closes. |
 | Main moves during TIK | Keep the commit under review. The new merge waits for the next TIK. |
 | The owner changes priorities | Record it. Let running work finish or stop it if asked, then start a TIK. |
+| `scripts/spec_gap.py trend` says `NOT CONVERGING` or `CHECK` | Tell the owner in the next allowed message. Don't change priorities yourself. |
 | A deployment fails its check | Have the same agent undo it. Start no other deployment there until the check passes. |
 | Nothing can move | Tell the owner what is blocked, why, and what would unblock it. |
 | You can't reach an agent or computer | Mark its state unverified. Don't guess, and don't start work that depends on it. |

@@ -42,7 +42,7 @@ checks them.
 | `refresh <role>` | It is running, and it reported the current mandate card |
 | `end <role>` | It was seen running, if it delivered something |
 | `tik-ready` | Every stage has ended, and the PR is this wave's plan with passing CI |
-| `start-tok <tracks>` | The owner merged the TIK PR, and main's CI passed |
+| `start-tok <tracks>` | The owner merged the TIK PR, main's CI passed, every requirement is measured, and none is built while it changes |
 | `close` | Every agent has ended |
 | `use <action>` | The settings allow it, or an unused approval covers exactly that |
 | `notice <kind>` | The settings list that message, it wasn't already sent, and it is within contact hours |
@@ -100,7 +100,7 @@ whenever they write.
 
 ## Overrides
 
-Some conditions can be skipped: CI, the TIK merge and the parallel limit. The owner approves
+Some conditions can be skipped: CI, the TIK merge, the spec checks and the parallel limit. The owner approves
 each skip, and the script records the reason.
 
 ```bash

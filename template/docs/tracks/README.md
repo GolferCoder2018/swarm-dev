@@ -8,10 +8,10 @@ Your prompt names your track. If it doesn't, use the name of your clone folder,
 | Track | Key | Phase | Responsibility |
 | --- | --- | --- | --- |
 | [COORDINATOR](COORDINATOR.md) | none | Both | Start work, check it and keep the owner informed. |
-| [FIDELITY](FIDELITY.md) | none | TIK, stage 1 | Compare merged work with its specs. Read-only. |
+| [FIDELITY](FIDELITY.md) | none | TIK, stage 1 | Measure the gap between the code and the spec. Read-only. |
 | [RECORDER](RECORDER.md) | none | TIK, stage 2 | Bring status and queues up to date. |
 | [INTEGRATOR](INTEGRATOR.md) | `integrator` | TIK, stage 3 | Decide, assign and own the map. |
-| [ARCHITECTURE](ARCHITECTURE.md) | `architecture` | TOK | Write requirements. |
+| [ARCHITECTURE](ARCHITECTURE.md) | `architecture` | TOK | Turn the owner's decisions into requirements. |
 | [API](API.md) | `api` | TOK | Sample track. Replace it. |
 | [WEB](WEB.md) | `web` | TOK | Sample track. Replace it. |
 

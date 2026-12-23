@@ -214,6 +214,7 @@ class Project:
             parts.append(
                 f"## R{number} — {line(need['name'])}\n\n- **Must:** {line(need['must'])}\n"
                 f"- **Check:** {line(need['check'])}\n- **Failure case:** {failure}\n"
+                "- **Decided in:** D1\n"
             )
         path.write_text(intro + "\n".join(parts), encoding="utf-8")
 
@@ -280,7 +281,7 @@ class Project:
 
     def decisions(self) -> None:
         today = date.today().isoformat()
-        decided = [f"| D1 | {today} | Set up the repository from swarm-dev | Approved |"]
+        decided = [f"| D1 | {today} | Set up the project with the first requirements | Approved |"]
         decided += [
             f"| D{number} | {today} | Assumed during setup: {cell(text)} | Proposed |"
             for number, text in enumerate(self.answers.get("assumptions", []), 2)

@@ -110,11 +110,21 @@ class Creating(WizardTest):
             if name not in FORMS:
                 self.assertEqual(re.findall(r"<[A-Za-z][^>\n]*>", self.read(name)), [], name)
 
+    def project_check(self, script, *args):
+        command = [sys.executable, f"scripts/{script}", *args]
+        result = subprocess.run(
+            command, cwd=self.target, check=True, capture_output=True, text=True
+        )
+        return result.stdout
+
     def test_the_example_becomes_a_complete_project(self):
         code, output = self.create(EXAMPLE)
         self.assertEqual(code, 0, output)
         self.assert_no_placeholders()
         self.assertIn(EXAMPLE["north_star"], self.read("README.md"))
+        # Every requirement counts as a gap from the start, and comes from an approved decision.
+        self.assertEqual(self.read("docs/requirements.md").count("- **Decided in:** D1\n"), 2)
+        self.assertIn("R2 needs measuring: new", self.project_check("spec_gap.py", "check"))
         self.assertIn(EXAMPLE["architecture"], self.read("docs/architecture.md"))
         self.assertIn(
             "| M2 | A family can share one box | WEB | Blocked by M1 | M1 | 2030-03-15 |",

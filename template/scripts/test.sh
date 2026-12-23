@@ -13,6 +13,7 @@ echo "== Repository rules"
 "$PYTHON" -B -m unittest discover -s tests/workflow
 "$PYTHON" scripts/check_track_ownership.py --validate
 "$PYTHON" scripts/check_links.py
+"$PYTHON" scripts/spec_gap.py check
 
 # Add your project's linters and tests here. Block network access in them.
 echo "== Project tests"

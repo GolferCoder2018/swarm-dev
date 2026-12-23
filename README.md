@@ -53,7 +53,9 @@ anything on your behalf. A small state machine refuses steps taken too early, su
 building before you merge the plan. You can give agents one standing permission to push their own
 branches, and they reread their job as they go. No assistant? You can do the job yourself.
 
-See the [full workflow map](docs/workflow.md).
+It works like a feedback loop. Each wave measures how far the code is from the spec, fixes the code
+and checks that the gap is shrinking. Only you can move the target. See the
+[full workflow map](docs/workflow.md).
 
 ## What the template gives you
 
@@ -69,6 +71,7 @@ docs/
   architecture.md        How the system fits together
   roadmap.md             Priorities and current status
   decisions.md           Approvals and gates
+  spec_gap.md            How far the code is from the requirements, and the trend
   known_gaps.md          Confirmed open problems
   workstreams.md         How planning and building alternate
   coordination/          Your contact, settings, version control, machines, messages and handover
@@ -76,7 +79,7 @@ docs/
   tracks/                One brief per agent
   progress/              One note per PR
   reviews/               Dated audits
-scripts/                 Setup, tests, link and ownership checks, wave steps, mandate cards,
+scripts/                 Setup, tests, link and ownership checks, spec gap, wave steps, mandate cards,
                          and checks for publishing and deploying
 tests/workflow/          Tests that keep these safeguards in place
 .githooks/, .github/     Pre-push check, CI, Dependabot and PR template

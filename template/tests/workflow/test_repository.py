@@ -30,7 +30,12 @@ class RepositoryRules(unittest.TestCase):
 
     def test_the_test_script_runs_every_repository_check(self):
         script = read("scripts/test.sh")
-        for command in ("tests/workflow", "check_track_ownership.py --validate", "check_links.py"):
+        for command in (
+            "tests/workflow",
+            "check_track_ownership.py --validate",
+            "check_links.py",
+            "spec_gap.py check",
+        ):
             self.assertIn(command, script)
 
     @on_github
@@ -46,6 +51,7 @@ class RepositoryRules(unittest.TestCase):
             "scripts/wave.py",
             "scripts/mandate.py",
             "scripts/publishing.py",
+            "scripts/spec_gap.py",
             "scripts/targets.py",
             *([".githooks/pre-push"] if CHOSEN["system"] == "git" else []),
         ):

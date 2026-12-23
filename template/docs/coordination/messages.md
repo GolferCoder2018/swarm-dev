@@ -31,6 +31,7 @@ You are on track <TRACK>. Read AGENTS.md and docs/tracks/<TRACK>.md, then follow
 Approved by: <merged TIK PR>
 Start from: main <commit>, CI passed
 Goal: <what the user will be able to do>
+Requirements: <IDs>
 Build: <one result>
 Files: <paths you may change>
 Depends on: <interface or PR, or none>
@@ -141,9 +142,13 @@ One line per track, sent on its own. INTEGRATOR prepares it at each TIK.
 ```text
 <TRACK> <met>/<total> requirements (<percent>) | <change since the last scorecard>
 Main reviewed: <commit>. Compared with: <commit>
+Gaps: <open>. Opened: <by spec> new, <by code> broken. Closed: <by code> fixed, <by spec> changed
+Oldest gap: <requirement, and since when>
 ```
+
+- Take the gap lines from `scripts/spec_gap.py trend`. Pass on any `CHECK` or `NOT CONVERGING` line.
 
 - Count requirements that have evidence, not PRs or hours.
 - Give each requirement one accountable track.
 - A score can fall when new evidence shows something doesn't work. Say which requirement.
-- If the total changes, explain why or start a new baseline.
+- If the total changes, explain which decision changed it.

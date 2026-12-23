@@ -4,6 +4,22 @@ How several agents work on this project at once. Work moves in waves. TIK plans 
 series, then TOK builds in parallel. [COORDINATOR](tracks/COORDINATOR.md) moves it from one
 step to the next and keeps the owner informed.
 
+## The feedback loop
+
+The spec is the target, and the code is what gets corrected. Each wave measures the gap between them
+and works to close it.
+
+| Loop | Target | Measured by | Corrected by | How often |
+| --- | --- | --- | --- | --- |
+| Inner | [Requirements](requirements.md) | FIDELITY, in the [spec gap](spec_gap.md) | INTEGRATOR assigns, and tracks change the code | Every wave |
+| Outer | [North Star](../README.md#north-star) | The owner, from the product and the scorecard | The owner decides, and ARCHITECTURE changes the requirements | When the owner decides |
+
+- **Fix the code, not the target.** Changing a requirement to match the code hides a gap. It needs
+  the owner's decision.
+- **Hold the target still.** No track builds a requirement that ARCHITECTURE is changing in the same
+  TOK. A new or changed requirement is measured at the next TIK, so a one-wave delay is normal.
+- **Check that gaps shrink.** `scripts/spec_gap.py trend` warns if they don't.
+
 ## TIK and TOK waves
 
 **1. TIK runs three stages in series.** A stage starts when the one before it delivers
@@ -12,7 +28,7 @@ continues.
 
 | Stage | Role | Output |
 | --- | --- | --- |
-| 1 | [FIDELITY](tracks/FIDELITY.md) | Read-only findings report |
+| 1 | [FIDELITY](tracks/FIDELITY.md) | Read-only report: a measurement of each requirement, and findings |
 | 2 | [RECORDER](tracks/RECORDER.md) | Accurate status on the TIK branch |
 | 3 | [INTEGRATOR](tracks/INTEGRATOR.md) | Decisions and assignments on the same branch |
 
@@ -20,7 +36,7 @@ All three use the same main commit. Later merges wait for the next TIK. The resu
 one PR.
 
 **2. TOK runs assigned tracks in parallel.** It starts when the owner has merged the TIK PR,
-main's CI has passed and every TIK agent has ended. The
+main's CI has passed, every TIK agent has ended and every requirement has a current measurement. The
 [settings](coordination/settings.toml) limit how many run at once. A slot is free when its
 agent ends, even if CI is still running. Fill it from the assignments already in the wave
 record.

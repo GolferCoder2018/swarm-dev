@@ -43,18 +43,18 @@ def wave_record(planner: str, version: str | None, source: Folder) -> tuple[int,
     return number, source.read(name, version) or ""
 
 
-def assignment(record: str, role: str) -> list[str]:
-    """Return this track's row of the assignments table, one line per column."""
+def assignments(record: str) -> dict[str, dict[str, str]]:
+    """Return each track's row of the assignments table, by column."""
     rows = [
         [cell.replace("\\|", "|").strip() for cell in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
         for line in section(record, "Assignments").splitlines()
         if line.strip().startswith("|")
     ]
-    for row in rows[2:]:
-        # The name may be a link, such as [API](../tracks/API.md).
-        if re.sub(r"\(.*?\)|[^a-z]", "", row[0].lower()) == role:
-            return [f"- {name}: {value}" for name, value in zip(rows[0][1:], row[1:], strict=False)]
-    return []
+    # The name may be a link, such as [API](../tracks/API.md).
+    return {
+        re.sub(r"\(.*?\)|[^a-z]", "", row[0].lower()): dict(zip(rows[0][1:], row[1:], strict=False))
+        for row in rows[2:]
+    }
 
 
 def card(role: str, version: str | None, source: Folder) -> tuple[str, str] | None:
@@ -86,7 +86,9 @@ def card(role: str, version: str | None, source: Folder) -> tuple[str, str] | No
         parts.append(("Files you may edit", "\n".join(f"- {path}" for path in track["owns"])))
     if track and role != planner:
         number, record = wave_record(planner, version, source)
-        lines = assignment(record, role) or ["None. Report that you are idle, and stop."]
+        row = assignments(record).get(role, {})
+        lines = [f"- {name}: {value}" for name, value in row.items()]
+        lines = lines or ["None. Report that you are idle, and stop."]
         title = f"Assignment from TIK-{number}" if number else "Assignment"
         parts.append((title, "\n".join(lines)))
     else:

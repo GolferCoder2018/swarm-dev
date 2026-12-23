@@ -29,8 +29,9 @@ ones.
 
 1. **North Star,** in `README.md`. Say what the project must never become.
 2. **Repository guide.** Setup, layout and the rules every change must keep.
-3. **Requirements.** Start with the few that matter most. FIDELITY can only check code
-   against something written down.
+3. **Requirements.** Start with the few that matter most. FIDELITY can only measure code
+   against something written down. Give each one a decision under **Decided in**. FIDELITY fills
+   in `docs/spec_gap.md` at the first TIK.
 4. **Roadmap and gates.** Give each item an acceptance check someone can observe.
 5. **Tracks.** Start with two or three, split by module rather than by feature. Two tracks
    that often need the same file should be one track.

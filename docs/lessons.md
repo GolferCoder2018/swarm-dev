@@ -12,6 +12,10 @@ on one codebase.
 | Planning, specs and unblocking crowded out record-keeping, so status fell far behind. | RECORDER has that one job and runs before planning. |
 | A finished item still looked unfinished because its progress file had a different name. | Use one slug in the queue, branch and progress file. A merged branch also counts as done. |
 | Documents and code drifted apart in ways their authors didn't notice. | FIDELITY uses an agent that didn't build the work. |
+| Requirements nobody had started weren't measured, so they depended on someone remembering them. | Every requirement has a measured status, and TOK waits until it is current. |
+| Rewriting the spec to match the code closes a gap without fixing anything. | A changed requirement names the owner's decision, and the trend counts gaps that closed that way. |
+| A track could build a requirement while it was being rewritten. | TOK refuses that pairing. The build waits a wave. |
+| Lots of merged work didn't show whether the product was getting closer to its spec. | Count open gaps each wave, and warn when they stop shrinking. |
 | A reviewer with blocking power would become a second decision-maker. | Findings are advisory, but each one needs a recorded decision. |
 | Splitting planning into stages could mean more PRs for the human. | RECORDER and INTEGRATOR share one branch and one PR. |
 | Planning and building overlapped, so assignments changed mid-flight. | TOK starts only after the TIK PR is merged, main's CI passes and every TIK agent has ended. |
@@ -85,6 +89,8 @@ on one codebase.
   problem, go straight to the human?
 - Unmapped files only cause warnings. Should they fail once the map is complete?
 - Is a separate RECORDER worth a longer TIK? Review it after two waves.
+- Agents still judge whether a requirement is met. Does a second reader agree with FIDELITY?
+- Is two waves without progress the right time to warn?
 - Does FIDELITY change any decisions? Review it after three waves.
 - Is three parallel assignments the right limit? It reflects what one person can
   review, not what agents can produce.
