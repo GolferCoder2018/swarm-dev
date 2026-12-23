@@ -43,7 +43,7 @@ messages both ways. The role has a small fixed core and parts you can swap:
 | Part | Fixed or yours to change |
 | --- | --- |
 | Six core rules: one phase at a time, verify, never widen an approval, never work around a refusal, keep state outside memory, do each step once | Fixed. Changing one needs the human. |
-| Authority, contact hours, checks, parallel limit, stages, reports | Yours, in `docs/coordination/settings.toml` |
+| Authority, contact hours and time zone, checks, parallel limit, stages, reports | Yours, in `docs/coordination/settings.toml` |
 | How one assistant starts agents, wakes up and remembers | Swap `docs/coordination/assistant.md`. See [assistants](../assistants/README.md). |
 | Message templates and the state record | Yours to extend |
 

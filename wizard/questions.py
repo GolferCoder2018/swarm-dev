@@ -6,9 +6,22 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from fnmatch import fnmatchcase
 from pathlib import Path
+from zoneinfo import available_timezones
 
 RESERVED = {"architecture", "fidelity", "integrator", "recorder", "track", "readme"}
 TEMPLATE_MAP = Path(__file__).resolve().parents[1] / "template/docs/track_ownership.toml"
+
+
+REPORTS = ("phase_update", "decision_request", "merge_notice", "scorecard")
+ZONES = {
+    "pacific": "America/Los_Angeles",
+    "mountain": "America/Denver",
+    "central": "America/Chicago",
+    "eastern": "America/New_York",
+    "utc": "UTC",
+}
+# Questions that only make sense after another answer.
+AFTER_HOURS = ("time_zone", "contact_days", "urgent_messages")
 
 
 @dataclass(frozen=True)
@@ -177,8 +190,22 @@ QUESTIONS = (
     Question(
         "contact_hours",
         "Coordination",
-        "When may it send you routine messages?",
-        "Example: 08:00 to 20:00 Pacific. Skip this to allow any time.",
+        "During which hours may it send you messages?",
+        "Example: 8am to 8pm. Others wait for a summary. Skip this to allow any time.",
+    ),
+    Question(
+        "time_zone",
+        "Coordination",
+        "In which time zone?",
+        "Pacific, Mountain, Central, Eastern, UTC, or a name such as Europe/Paris.",
+    ),
+    Question(
+        "contact_days",
+        "Coordination",
+        "On which days?",
+        "If skipped, every day.",
+        kind="list",
+        choices=("mon", "tue", "wed", "thu", "fri", "sat", "sun"),
     ),
     Question(
         "draft_prs",
@@ -215,7 +242,15 @@ QUESTIONS = (
         "Which messages do you want?",
         "If skipped, all of them.",
         kind="list",
-        choices=("phase_update", "decision_request", "merge_notice", "scorecard"),
+        choices=REPORTS,
+    ),
+    Question(
+        "urgent_messages",
+        "Coordination",
+        "Which of those may arrive outside your hours?",
+        "If skipped, none. Everything waits.",
+        kind="list",
+        choices=REPORTS,
     ),
     Question(
         "run_command",
@@ -267,6 +302,41 @@ def track_key(name: str) -> str:
 def track_paths(track: dict) -> list[str]:
     key = track_key(track["name"])
     return track.get("paths") or [f"src/{key}/*", f"tests/{key}/*"]
+
+
+def contact_hours(text: str) -> tuple[str, str] | None:
+    """Read hours such as "5:30am to 10pm" or "05:30-22:00" as 24-hour times."""
+    parts = re.split(r"\s*(?:to|until|-|–)\s*", text.strip().lower())
+    times = []
+    for part in parts:
+        found = re.fullmatch(r"(\d{1,2}):?(\d\d)?\s*(am|pm)?", part)
+        if not found or not (found[2] or found[3]):
+            return None
+        hour, minute, half = int(found[1]), int(found[2] or 0), found[3]
+        if half:
+            if not 1 <= hour <= 12:
+                return None
+            hour = hour % 12 + (12 if half == "pm" else 0)
+        end_of_day = (hour, minute) == (24, 0) and len(times) == 1
+        if minute > 59 or (hour > 23 and not end_of_day):
+            return None
+        times.append(f"{hour:02}:{minute:02}")
+    return (times[0], times[1]) if len(times) == 2 and times[0] != times[1] else None
+
+
+def time_zone(text: str) -> str | None:
+    """Return the full name of a time zone, or None if there is no such zone."""
+    name = text.strip().lower()
+    return ZONES.get(name) or {zone.lower(): zone for zone in available_timezones()}.get(name)
+
+
+def applies(question: Question, answers: dict) -> bool:
+    """Say whether a question makes sense, given the answers so far."""
+    if question.id == "architecture":
+        return "architecture_file" not in answers
+    if question.id == "license_holder":
+        return answers.get("license") == "MIT"
+    return question.id not in AFTER_HOURS or "contact_hours" in answers
 
 
 def as_json() -> dict:
@@ -404,6 +474,21 @@ def problems(answers: dict, require_all: bool = True) -> list[tuple[str, str]]:
             found.append(("architecture_file", f"there is no Markdown file at {spec}"))
     if "architecture_file" in answers and "architecture" in answers:
         found.append(("architecture", "give either a spec file or a description, not both"))
+    if "contact_hours" in answers and "contact_hours" not in broken:
+        if not contact_hours(answers["contact_hours"]):
+            found.append(("contact_hours", "must be a start and an end, such as 8am to 8pm"))
+        if require_all and "time_zone" not in answers:
+            found.append(("time_zone", "is required with contact_hours"))
+    for name in AFTER_HOURS:
+        if name in answers and "contact_hours" not in answers:
+            found.append((name, "needs contact_hours"))
+    if "time_zone" in answers and "time_zone" not in broken and not time_zone(answers["time_zone"]):
+        found.append(("time_zone", f"{answers['time_zone']!r} is not a known time zone"))
+    if "urgent_messages" in answers and not broken & {"urgent_messages", "reports"}:
+        wanted = answers.get("reports", REPORTS)
+        for name in answers["urgent_messages"]:
+            if name not in wanted:
+                found.append(("urgent_messages", f"{name} is not in reports"))
     if require_all and answers.get("license") == "MIT" and "license_holder" not in answers:
         found.append(("license_holder", "is required for the MIT license"))
     return found

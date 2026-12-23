@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "wizard"))
 
 import new_repo
 from generate import assistant_page
-from questions import BY_ID, QUESTIONS, problems
+from questions import BY_ID, QUESTIONS, contact_hours, problems, time_zone
 
 EXAMPLE = json.loads((ROOT / "examples/new-repo-answers.json").read_text(encoding="utf-8"))
 MINIMAL = {
@@ -125,7 +125,11 @@ class Creating(WizardTest):
         self.assertEqual(code, 0, output)
         settings = tomllib.loads(self.read("docs/coordination/settings.toml"))
         self.assertEqual(settings["assistant"], "DOT")
-        self.assertEqual(settings["contact"]["hours"], "08:00 to 20:00 Pacific")
+        contact = settings["contact"]
+        self.assertEqual((contact["start"], contact["end"]), ("08:00", "20:30"))
+        self.assertEqual(contact["time_zone"], "America/Los_Angeles")
+        self.assertEqual(contact["days"], EXAMPLE["contact_days"])
+        self.assertEqual(contact["urgent"], ["decision_request"])
         self.assertEqual(settings["authority"]["open_draft_pr"], "allowed")
         self.assertEqual(settings["authority"]["merge"], "owner")
         self.assertEqual(settings["phases"]["max_parallel_tok"], 2)
@@ -204,6 +208,19 @@ class Refusing(WizardTest):
             "zero": ({"check_minutes": 0}, "above zero"),
             "number as text": ({"parallel_tracks": "3"}, "whole number"),
             "unknown report": ({"reports": ["daily"]}, "daily is not one of"),
+            "hours": ({"contact_hours": "mornings", "time_zone": "UTC"}, "a start and an end"),
+            "no zone": ({"contact_hours": "8am to 8pm"}, "required with contact_hours"),
+            "zone": ({"contact_hours": "8am to 8pm", "time_zone": "Mars"}, "not a known time"),
+            "days only": ({"contact_days": ["mon"]}, "needs contact_hours"),
+            "urgent": (
+                {
+                    "contact_hours": "8am to 8pm",
+                    "time_zone": "UTC",
+                    "reports": ["scorecard"],
+                    "urgent_messages": ["merge_notice"],
+                },
+                "merge_notice is not in reports",
+            ),
             "bad license": ({"license": "WTF"}, "must be one of"),
             "missing holder": ({"license": "MIT"}, "required for the MIT license"),
             "missing field": ({"tracks": [{"name": "api"}]}, "needs covers"),
@@ -298,6 +315,49 @@ class Asking(WizardTest):
         self.assertEqual(code, 0, output)
         self.assertIn("Continuing from", output)
         self.assertEqual(self.left_over, [])
+
+    def test_hours_are_read_the_way_people_type_them(self):
+        cases = {
+            "530am to 10pm": ("05:30", "22:00"),
+            "5:30 AM - 10 PM": ("05:30", "22:00"),
+            "05:30 to 22:00": ("05:30", "22:00"),
+            "12am to 12pm": ("00:00", "12:00"),
+            "10pm until 6am": ("22:00", "06:00"),
+            "00:00 to 24:00": ("00:00", "24:00"),
+        }
+        for typed, expected in cases.items():
+            self.assertEqual(contact_hours(typed), expected, typed)
+        for typed in (
+            "8 to 5",
+            "13pm to 2pm",
+            "24:00 to 8:00",
+            "8am",
+            "8am to 8am",
+            "8:75 to 9:00",
+        ):
+            self.assertIsNone(contact_hours(typed), typed)
+        self.assertEqual(time_zone("europe/paris"), "Europe/Paris")
+
+    def test_hours_lead_to_the_questions_that_depend_on_them(self):
+        later = {"contact_hours", "time_zone", "contact_days", "urgent_messages"}
+        for typed, expected in (
+            ([""], {}),
+            (
+                ["530am to 10pm", "", "pacific", "Mon, tue", ""],
+                {
+                    "contact_hours": "530am to 10pm",
+                    "time_zone": "pacific",
+                    "contact_days": ["mon", "tue"],
+                },
+            ),
+        ):
+            answers = {q.id: "x" for q in QUESTIONS if q.id not in later}
+            with (
+                mock.patch("builtins.input", side_effect=typed),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                new_repo.interview(answers, self.folder / "saved.json")
+            self.assertEqual({k: v for k, v in answers.items() if k in later}, expected)
 
     def test_a_number_is_read_and_checked(self):
         question = BY_ID["check_minutes"]

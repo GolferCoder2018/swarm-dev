@@ -53,6 +53,7 @@ on one codebase.
 | Progress updates repeated an old score. | Count requirements with evidence, and compare with the last scorecard. A score may fall. |
 | Overlapping checks could send a notice twice or start work twice. | A script records each step, and refuses to repeat it. |
 | Written rules didn't stop a step from being taken too early. | The workflow is a state machine. A step is refused until its conditions hold. |
+| Updates could arrive at night, or pile up by morning. | Messages outside the owner's hours are held, then sent as one summary. |
 | A strict rule can block an urgent fix. | The owner can approve one exception. The reason is logged. |
 | Rules written around one assistant don't move to another. | Keep what differs on one page per assistant. |
 

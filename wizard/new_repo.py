@@ -21,7 +21,7 @@ if sys.version_info < (3, 11):  # noqa: UP036 - explains the problem on an older
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from generate import WizardError, create
-from questions import QUESTIONS, Question, as_json, problems
+from questions import QUESTIONS, Question, applies, as_json, problems
 
 
 def load(path: Path) -> dict:
@@ -73,7 +73,9 @@ def ask(question: Question) -> object:
     entries = []
     if question.kind == "list":
         if question.choices:
-            print(f"  Choose from: {', '.join(question.choices)}. One per line.")
+            print(f"  Choose from: {', '.join(question.choices)}. Separate them with commas.")
+            typed = input("> ").lower().replace(",", " ").split()
+            return typed or None
         while answer := input(f"  {len(entries) + 1}> ").strip():
             entries.append(answer)
         return entries or None
@@ -89,17 +91,13 @@ def interview(answers: dict, path: Path) -> None:
     """Ask every unanswered question, saving after each one."""
     group = None
     for question in QUESTIONS:
-        if question.id in answers:
-            continue
-        if question.id == "architecture" and "architecture_file" in answers:
-            continue
-        if question.id == "license_holder" and answers.get("license") != "MIT":
+        if question.id in answers or not applies(question, answers):
             continue
         if question.group != group:
             group = question.group
             print(f"\n== {group} ==")
         needed = Question(**{**question.__dict__, "required": True})
-        current = needed if question.id == "license_holder" else question
+        current = needed if question.id in ("license_holder", "time_zone") else question
         while True:
             answer = ask(current)
             if answer is None:

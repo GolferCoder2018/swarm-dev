@@ -28,8 +28,16 @@ change_access = "owner"
 delete_data = "ask"
 
 [contact]
-# When routine messages may be sent. Work that is already approved can continue any time.
-hours = "any time"
+# When messages may be sent. Outside these hours, scripts/wave.py holds them for one summary.
+# Approved work can continue at any hour, and so can direct replies to the owner.
+# Times are 24-hour. An end before the start means the next day. "00:00" to "24:00" is all day.
+start = "00:00"
+end = "24:00"
+# A name such as "America/Los_Angeles", so daylight saving is handled.
+time_zone = "UTC"
+days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+# Message types from send that may arrive at any hour. Use [] for none.
+urgent = []
 # Messages worth sending. Each has a template in messages.md.
 send = ["phase_update", "decision_request", "merge_notice", "scorecard"]
 

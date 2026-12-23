@@ -35,7 +35,8 @@ These hold whichever assistant has the job. Everything else can be changed.
 2. Check agents, PRs, main and CI. Correct the record if it is wrong.
 3. Run the next step in `scripts/wave.py`. If it is allowed, do it once.
 4. If it is refused, wait or ask the owner. Don't edit the state record to get past it.
-5. Tell the owner only what the settings say to send.
+5. Tell the owner only what the settings say to send, and only when they say. Run
+   `scripts/wave.py notice` before each message.
 
 The script checks the conditions for each step.
 [State and handover](../coordination/state.md) lists them, and how the owner can approve an

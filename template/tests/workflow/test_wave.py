@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -25,7 +26,14 @@ SETTINGS = {
         "override_step": "ask",
         "merge": "owner",
     },
-    "contact": {"send": ["phase_update"]},
+    "contact": {
+        "send": ["phase_update", "decision_request"],
+        "start": "00:00",
+        "end": "24:00",
+        "time_zone": "UTC",
+        "days": list(wave.DAYS),
+        "urgent": [],
+    },
 }
 OWNERSHIP = {
     "planner": "integrator",
@@ -321,6 +329,94 @@ class Record(WaveTest):
         output = self.ok("status")
         self.assertIn("fidelity has not been seen running", output)
         self.assertIn("nothing has moved", output)
+
+
+class ContactHours(WaveTest):
+    PACIFIC = "America/Los_Angeles"
+
+    def at(self, moment, **contact):
+        """Set the time in UTC and the contact hours. Returns when messages may be sent."""
+        self.settings["contact"].update(contact)
+        patch = mock.patch.object(
+            wave, "clock", lambda: datetime.fromisoformat(moment).replace(tzinfo=UTC)
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
+        return wave.closed_until(self.settings["contact"])
+
+    def test_hours_follow_the_owners_time_zone(self):
+        hours = {"start": "05:30", "end": "22:00", "time_zone": self.PACIFIC}
+        # Winter is UTC-8 and summer is UTC-7. January 2, 2030 is a Wednesday.
+        self.assertEqual(self.at("2030-01-02T13:29", **hours), f"Wed 05:30 {self.PACIFIC}")
+        self.assertIsNone(self.at("2030-01-02T13:30"))
+        self.assertIsNone(self.at("2030-01-03T05:59"))
+        self.assertEqual(self.at("2030-01-03T06:00"), f"Thu 05:30 {self.PACIFIC}")
+        self.assertIsNone(self.at("2030-07-03T12:30"))
+        self.assertIsNotNone(self.at("2030-07-03T12:29"))
+
+    def test_days_off_and_overnight_hours(self):
+        # January 4, 2030 is a Friday.
+        weekdays = ["mon", "tue", "wed", "thu", "fri"]
+        self.assertEqual(
+            self.at("2030-01-04T20:00", start="08:00", end="20:00", days=weekdays), "Mon 08:00 UTC"
+        )
+        overnight = {"start": "22:00", "end": "06:00", "days": ["fri"]}
+        self.assertIsNone(self.at("2030-01-05T05:59", **overnight))
+        self.assertEqual(self.at("2030-01-05T06:00"), "Fri 22:00 UTC")
+        self.assertEqual(self.at("2030-01-04T05:00"), "Fri 22:00 UTC")
+
+    def test_the_default_is_any_time(self):
+        for moment in ("2030-01-02T00:00", "2030-01-02T23:59", "2030-01-06T12:00"):
+            self.assertIsNone(self.at(moment))
+
+    def test_messages_wait_for_one_summary(self):
+        self.at("2030-01-02T03:00", start="08:00", end="20:00")
+        first = ("notice", "phase_update", "--about", "TOK 1 started")
+        for _ in range(2):
+            code, output = self.run_wave(*first)
+            self.assertEqual(code, 1)
+            self.assertIn("held: don't send it yet. Contact hours start again Wed 08:00", output)
+        self.run_wave("notice", "phase_update", "--about", "TOK 1 closed")
+        self.assertEqual([m["state"] for m in self.state()["messages"]], ["held", "held"])
+        self.refused("contact hours start again", "summary")
+        self.at("2030-01-02T08:00")
+        output = self.ok("summary")
+        self.assertIn("TOK 1 started", output)
+        self.assertIn("TOK 1 closed", output)
+        self.refused("no messages are waiting", "summary")
+        self.refused("already sent", *first)
+
+    def test_a_held_message_can_be_sent_on_its_own_later(self):
+        message = ("notice", "phase_update", "--about", "TOK 1 started")
+        self.at("2030-01-02T03:00", start="08:00", end="20:00")
+        self.run_wave(*message)
+        self.at("2030-01-02T09:00")
+        self.ok(*message)
+        self.refused("already sent", *message)
+
+    def test_urgent_messages_go_out_at_any_hour(self):
+        self.at("2030-01-02T03:00", start="08:00", end="20:00", urgent=["decision_request"])
+        self.ok("notice", "decision_request", "--about", "D4")
+
+    def test_a_dry_run_holds_nothing(self):
+        self.at("2030-01-02T03:00", start="08:00", end="20:00")
+        self.refused("don't send it yet", "notice", "phase_update", "--about", "x", "--dry-run")
+
+    def test_unreadable_hours_stop_messages(self):
+        for wrong in ({"time_zone": "Mars"}, {"start": "8am"}, {"days": ["someday"]}):
+            with self.subTest(wrong), self.assertRaises(wave.Refused):
+                wave.closed_until({**SETTINGS["contact"], **wrong})
+        with self.assertRaises(wave.Refused):
+            wave.closed_until({**SETTINGS["contact"], "end": "08:00", "days": []})
+
+    def test_a_message_does_not_hide_a_stall(self):
+        self.ok("start-tik")
+        state = self.state()
+        for entry in state["log"]:
+            entry["at"] = "2020-01-01T00:00:00Z"
+        self.record.write_text(json.dumps(state), encoding="utf-8")
+        self.ok("notice", "phase_update", "--about", "x")
+        self.assertIn("nothing has moved", self.ok("status"))
 
 
 class ContinuousIntegration(unittest.TestCase):

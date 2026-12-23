@@ -5,6 +5,7 @@ import subprocess
 import tomllib
 import unittest
 from pathlib import Path
+from zoneinfo import available_timezones
 
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "docs/coordination"
@@ -48,6 +49,17 @@ class Coordination(unittest.TestCase):
         messages = (FOLDER / "messages.md").read_text(encoding="utf-8")
         templates = set(re.findall(r"^### `(\w+)`$", messages, re.MULTILINE))
         self.assertLessEqual(set(self.settings["contact"]["send"]), templates)
+
+    def test_contact_hours_can_be_read(self):
+        contact = self.settings["contact"]
+        self.assertRegex(contact["start"], r"^([01]\d|2[0-3]):[0-5]\d$")
+        self.assertRegex(contact["end"], r"^(([01]\d|2[0-3]):[0-5]\d|24:00)$")
+        self.assertIn(contact["time_zone"], available_timezones())
+        self.assertTrue(contact["days"])
+        self.assertLessEqual(
+            set(contact["days"]), {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
+        )
+        self.assertLessEqual(set(contact["urgent"]), set(contact["send"]))
 
     def test_limits_are_whole_numbers_above_zero(self):
         checks = self.settings["checks"]

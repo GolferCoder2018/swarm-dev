@@ -9,7 +9,7 @@ It checks merges and CI on GitHub with the gh command. It can't see an assistant
 so it records what COORDINATOR reports about agents. It never starts an agent, sends a
 message, merges or changes anything on GitHub.
 
-Exit codes: 0 done, 1 refused, 2 wrong usage.
+Exit codes: 0 done, 1 refused or held, 2 wrong usage.
 """
 
 import argparse
@@ -22,7 +22,8 @@ from pathlib import Path
 
 try:
     import tomllib
-    from datetime import UTC, datetime
+    from datetime import UTC, datetime, timedelta
+    from zoneinfo import ZoneInfo
 except ImportError:
     sys.exit("wave: needs Python 3.11 or later. Try python3.12 scripts/wave.py")
 
@@ -50,6 +51,7 @@ AGENT_MOVES = {
 ACTIVE = {"starting", "running", "unverified"}
 DELIVERED = {"report", "pr", "change"}
 UNFINISHED = {"blocker", "missing", "stopped"}
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 class Refused(Exception):
@@ -58,6 +60,10 @@ class Refused(Exception):
     def __init__(self, *reasons: str):
         super().__init__("\n".join(reasons))
         self.reasons = reasons
+
+
+class Held(Refused):
+    """The owner's contact hours are over. The message is recorded for later."""
 
 
 def require(*checks: tuple[object, str]) -> None:
@@ -79,8 +85,39 @@ def allow(state: dict, args: argparse.Namespace, *checks: tuple[object, str]) ->
     args.skipped = reasons
 
 
+def clock() -> datetime:
+    return datetime.now(UTC)
+
+
 def now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return clock().strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def time_of_day(text: str) -> timedelta:
+    hours, minutes = text.split(":")
+    return timedelta(hours=int(hours), minutes=int(minutes))
+
+
+def closed_until(contact: dict) -> str | None:
+    """Return when messages may next be sent, or None if they may be sent now."""
+    try:
+        zone = ZoneInfo(contact["time_zone"])
+        start, end = time_of_day(contact["start"]), time_of_day(contact["end"])
+        days = {DAYS.index(day) for day in contact["days"]}
+    except (KeyError, ValueError) as error:
+        raise Refused(f"the contact hours in the settings can't be read: {error}") from error
+    if end <= start:
+        end += timedelta(days=1)
+    # Compare wall-clock times, so the hours stay the same when daylight saving changes.
+    moment = clock().astimezone(zone).replace(tzinfo=None)
+    today = moment.replace(hour=0, minute=0, second=0, microsecond=0)
+    dates = [today + timedelta(days=offset) for offset in range(-1, 8)]
+    opening = [date + start for date in dates if date.weekday() in days]
+    if any(begin <= moment < begin + end - start for begin in opening):
+        return None
+    following = [begin for begin in opening if begin > moment]
+    require((following, "the settings list no contact days"))
+    return f"{following[0]:%a %H:%M} {contact['time_zone']}"
 
 
 # What the project and GitHub say
@@ -382,14 +419,37 @@ def withdraw(state: dict, args: argparse.Namespace) -> str:
 
 
 def notice(state: dict, args: argparse.Namespace) -> str:
-    wanted = from_main(SETTINGS)["contact"]["send"]
-    sent = any((m["kind"], m["about"]) == (args.kind, args.about) for m in state["messages"])
+    contact, messages = from_main(SETTINGS)["contact"], state["messages"]
+    same = [m for m in messages if (m["kind"], m["about"]) == (args.kind, args.about)]
+    held = [message for message in same if message["state"] == "held"]
     require(
-        (args.kind in wanted, f"the settings don't list {args.kind}"),
-        (not sent or args.again, "this was already sent. Add --again if it didn't arrive."),
+        (args.kind in contact["send"], f"the settings don't list {args.kind}"),
+        (
+            held or not same or args.again,
+            "this was already sent. Add --again if it didn't arrive.",
+        ),
     )
-    state["messages"].append({"kind": args.kind, "about": args.about, "at": now()})
+    message = held[0] if held else {"kind": args.kind, "about": args.about}
+    until = None if args.kind in contact["urgent"] else closed_until(contact)
+    message.update(state="held" if until else "sent", at=now())
+    if not held:
+        messages.append(message)
+    if until:
+        raise Held(f"don't send it yet. Contact hours start again {until}.")
     return "Send it now."
+
+
+def summary(state: dict, args: argparse.Namespace) -> str:
+    held = [message for message in state["messages"] if message["state"] == "held"]
+    until = closed_until(from_main(SETTINGS)["contact"])
+    require(
+        (held, "no messages are waiting"),
+        (not until, f"contact hours start again {until}"),
+    )
+    for message in held:
+        message.update(state="sent", at=now())
+    items = [f"  {message['kind']}: {message['about']}" for message in held]
+    return "\n".join(["Send one summary now. Leave out what no longer matters.", *items])
 
 
 def hand_over(state: dict, args: argparse.Namespace) -> str:
@@ -426,14 +486,16 @@ def warnings(state: dict, checks: dict) -> list[str]:
 
     def minutes(moment: str) -> int:
         then = datetime.strptime(moment, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-        return int((datetime.now(UTC) - then).total_seconds() // 60)
+        return int((clock() - then).total_seconds() // 60)
 
     found = [
         f"{role} has not been seen running after {minutes(state['agents'][role]['since'])} minutes"
         for role in in_state(state, "starting")
         if minutes(state["agents"][role]["since"]) >= checks["confirm_start_within_minutes"]
     ]
-    quiet = minutes(state["log"][-1]["at"])
+    # A message isn't progress.
+    moves = [entry for entry in state["log"] if entry["step"] not in ("notice", "summary")]
+    quiet = minutes(moves[-1]["at"])
     stuck = state["phase"] != "IDLE" and not in_state(state, "running")
     if stuck and quiet >= checks["stalled_after_minutes"]:
         found.append(f"nothing is running and nothing has moved for {quiet} minutes")
@@ -454,8 +516,13 @@ def show(state: dict) -> str:
         for approval in state["approvals"]
         if approval["state"] == "open"
     ]
-    checks = tomllib.loads((ROOT / SETTINGS).read_text(encoding="utf-8"))["checks"]
-    lines += [f"Warning:     {warning}" for warning in warnings(state, checks)]
+    settings = tomllib.loads((ROOT / SETTINGS).read_text(encoding="utf-8"))
+    if held := [message for message in state["messages"] if message["state"] == "held"]:
+        until = closed_until(settings["contact"])
+        when = f"until {until}" if until else "ready. Run summary to send them as one."
+        lines.append(f"Held:        {len(held)} for the owner, {when}")
+        lines += [f"  {message['kind']}: {message['about']}" for message in held]
+    lines += [f"Warning:     {warning}" for warning in warnings(state, settings["checks"])]
     return "\n".join([*lines, f"Next:        {next_step(state)}"])
 
 
@@ -540,11 +607,12 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     add(
         "notice",
         notice,
-        "check that a message wasn't already sent, just before you send it",
+        "check that a message is new and within contact hours, just before you send it",
         ("kind", {"help": "a name from send in the settings"}),
         ("--about", need("what it is about, such as 'PR 12 ready'")),
         ("--again", {"action": "store_true", "help": "send it again"}),
     )
+    add("summary", summary, "list held messages, just before you send them as one")
     add(
         "hand-over",
         hand_over,
@@ -585,6 +653,12 @@ def move(state: dict, args: argparse.Namespace) -> str:
     return message
 
 
+def record(state: dict, args: argparse.Namespace) -> None:
+    entry = {"at": now(), "by": args.who, "step": args.command, **details(args)}
+    state["log"].append(entry)
+    save(state)
+
+
 def run(args: argparse.Namespace) -> str:
     if args.command == "init":
         require((not state_path().exists(), f"{state_path()} already exists"))
@@ -609,12 +683,15 @@ def run(args: argparse.Namespace) -> str:
                 f"{state['coordinator']} is COORDINATOR, not {args.who}. See hand-over.",
             )
         )
-        message = move(state, args)
+        try:
+            message = move(state, args)
+        except Held:
+            if not args.dry_run:
+                record(state, args)
+            raise
     if args.dry_run:
         return f"Allowed. Nothing was recorded. ({message})"
-    entry = {"at": now(), "by": args.who, "step": args.command, **details(args)}
-    state["log"].append(entry)
-    save(state)
+    record(state, args)
     return message
 
 
@@ -630,7 +707,8 @@ def main(argv: list[str] | None = None) -> int:
             print(message)
     except Refused as error:
         for reason in error.reasons:
-            print(f"refused: {reason}", file=sys.stderr)
+            word = "held" if isinstance(error, Held) else "refused"
+            print(f"{word}: {reason}", file=sys.stderr)
         return 1
     return 0
 

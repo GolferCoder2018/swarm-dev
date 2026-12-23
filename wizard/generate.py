@@ -10,7 +10,7 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from questions import QUESTIONS, track_key, track_paths
+from questions import QUESTIONS, contact_hours, time_zone, track_key, track_paths
 
 SWARM_DEV = Path(__file__).resolve().parents[1]
 TEMPLATE = SWARM_DEV / "template"
@@ -293,9 +293,17 @@ class Project:
 
     def coordination(self) -> None:
         name = line(self.answers.get("coordinator", ""))
+        hours = self.answers.get("contact_hours")
+        start, end = contact_hours(hours) if hours else (None, None)
         changes = {
             'assistant = "none"': name,
-            'hours = "any time"': line(self.answers.get("contact_hours", "")),
+            'start = "00:00"': start,
+            'end = "24:00"': end,
+            'time_zone = "UTC"': time_zone(self.answers["time_zone"]) if hours else None,
+            'days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]': (
+                self.answers.get("contact_days")
+            ),
+            "urgent = []": self.answers.get("urgent_messages"),
             'open_draft_pr = "ask"': self.answers.get("draft_prs"),
             "max_parallel_tok = 3": self.answers.get("parallel_tracks"),
             "every_minutes = 5": self.answers.get("check_minutes"),

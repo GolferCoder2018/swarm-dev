@@ -100,6 +100,18 @@ To approve, reply: "<exact words>"
 Some tools accept an approval only in the agent's own chat. If so, say which chat and give
 the exact words to paste there.
 
+### Summary of held messages
+
+Send one after quiet hours, once `scripts/wave.py summary` allows it. Decisions come first.
+
+```text
+<project> | While you were away
+Decisions needed: <questions still open, or none>
+Finished: <what merged or is ready, with its CI result>
+Blocked: <track, reason and what would unblock it>
+Next: <step, and what it waits for>
+```
+
 ### `merge_notice`
 
 ```text

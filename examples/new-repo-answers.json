@@ -50,7 +50,10 @@
     }
   ],
   "coordinator": "DOT",
-  "contact_hours": "08:00 to 20:00 Pacific",
+  "contact_hours": "8am to 8:30pm",
+  "time_zone": "Pacific",
+  "contact_days": ["mon", "tue", "wed", "thu", "fri"],
+  "urgent_messages": ["decision_request"],
   "draft_prs": "allowed",
   "parallel_tracks": 2,
   "check_minutes": 10,

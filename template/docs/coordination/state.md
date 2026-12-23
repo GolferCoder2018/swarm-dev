@@ -44,7 +44,8 @@ checks them.
 | `start-tok <tracks>` | The owner merged the TIK PR, and main's CI passed |
 | `close` | Every agent has ended |
 | `use <action>` | The settings allow it, or an unused approval covers exactly that |
-| `notice <kind>` | The settings list that message, and it wasn't already sent |
+| `notice <kind>` | The settings list that message, it wasn't already sent, and it is within contact hours |
+| `summary` | Messages are waiting, and it is within contact hours |
 
 A refused step changes nothing and lists the reasons. An accepted one is added to a log.
 
@@ -67,6 +68,18 @@ Add `--dry-run` to check a step without recording it. Use `--help` for every opt
 
 **No `gh`?** Check GitHub another way, and add `--seen "<what you saw>"`. The log keeps your
 words, so the owner can tell a checked fact from a reported one.
+
+## Contact hours
+
+Set them in `[contact]` in the [settings](settings.toml): start, end, time zone, days and
+which messages are urgent. The default is any time.
+
+Outside those hours, `notice` prints `held:` and saves the message instead of allowing it.
+When the hours start again, `status` says so, and `summary` lists everything held so
+COORDINATOR can send one message. Urgent types always go through.
+
+Approved work continues at any hour. A direct reply to the owner isn't a notice, so answer
+whenever they write.
 
 ## Overrides
 

@@ -70,7 +70,7 @@ Exit code 0 means done, 1 means something needs fixing, and 2 means the command 
 | Tracks | Parts that can be built separately, and their files | `docs/tracks/`, `docs/track_ownership.toml` |
 | Requirements | What it must do, with a check for each | `docs/requirements.md` |
 | Rollout | Milestones, target dates, approvals, release steps | `docs/roadmap.md`, `docs/decisions.md`, `docs/repository-guide.md` |
-| Coordination | Which assistant is your main contact, contact hours, draft PRs, parallel tracks, how often to check, when to warn you, which messages to send | `docs/coordination/` |
+| Coordination | Which assistant is your main contact, contact hours, time zone and days, urgent messages, draft PRs, parallel tracks, how often to check, when to warn you, which messages to send | `docs/coordination/` |
 | Working on it | Commands, security contact, license | `README.md`, `scripts/`, `SECURITY.md`, `LICENSE` |
 
 Names, summary, North Star, limits, tracks, requirements and milestones are needed. The
