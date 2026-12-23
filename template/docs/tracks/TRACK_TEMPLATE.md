@@ -3,10 +3,14 @@
 Add a track only for ongoing work that no existing track covers. For a single task,
 assign it to the closest track.
 
+[SCOPE](SCOPE.md#add-a-track) does steps 1 to 3 with one command, `scripts/scope.py add`. To do
+it by hand:
+
 1. Copy the block below to `docs/tracks/<TRACK>.md` and replace every placeholder.
 2. Add the track to the [list](README.md) and the
    [ownership map](../track_ownership.toml). Use lowercase letters only for the key.
-3. Run `python scripts/check_track_ownership.py --validate`.
+3. Give it its parts of the spec with `scripts/scope.py assign`, take them out of any other track's
+   scope, then run `scripts/scope.py check`.
 4. Have the owner merge the change before the track edits anything.
 
 ```markdown

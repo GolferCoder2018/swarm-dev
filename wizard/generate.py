@@ -19,6 +19,7 @@ from questions import (
     deploy_targets,
     machines,
     publishing,
+    scope,
     time_zone,
     track_key,
     track_paths,
@@ -322,6 +323,7 @@ class Project:
             "urgent = []": self.answers.get("urgent_messages"),
             'blocked_by = "rules"': self.answers.get("main_protection"),
             'agent_account = ""': line(self.answers.get("agent_account", "")),
+            'add_track = "allowed"': self.answers.get("new_agents"),
             "max_parallel_tok = 3": self.answers.get("parallel_tracks"),
             "every_minutes = 5": self.answers.get("check_minutes"),
             "stalled_after_minutes = 30": self.answers.get("stalled_minutes"),
@@ -390,43 +392,13 @@ class Project:
         for sample in ("API.md", "WEB.md"):
             (tracks / sample).unlink()
         template = (tracks / "TRACK_TEMPLATE.md").read_text(encoding="utf-8")
-        block = re.search(r"```markdown\n(.*?)```", template, re.DOTALL)
-        if not block:
-            raise WizardError("template/docs/tracks/TRACK_TEMPLATE.md has no brief to copy")
+        owned = {"tracks": {track["key"]: {"owns": track["paths"]} for track in self.tracks}}
         for track in self.tracks:
-            name = track["key"].upper()
-            owned = ", ".join(f"`{path}`" for path in track["paths"])
-            page = f"docs/tracks/{name}.md"
-            (self.root / page).write_text(block.group(1), encoding="utf-8")
-            self.fill(
-                page,
-                ("<NAME> — <the outcome it delivers>", f"{name} — {line(track['covers'])}"),
-                ("<key>", track["key"]),
-                ("<files and tests>", owned),
-                (
-                    "<nearby work that belongs to another track>",
-                    "Edit another track's files or change requirements.",
-                ),
-                (
-                    "1. `<slug>` — <one outcome, and what it depends on>",
-                    "None yet. INTEGRATOR adds items at each TIK.",
-                ),
-                (
-                    "- <gate ID, what it blocks and who clears it, or none>",
-                    "See [decisions and gates](../decisions.md#gates).",
-                ),
-                (
-                    "- <input, action and expected result>\n- <a failure case>",
-                    (
-                        "- The assigned requirement's check passes, including its failure case.\n"
-                        "- `scripts/test.sh` and the ownership check pass."
-                    ),
-                ),
-                (
-                    "\n**Review this role** when <date or condition>.\n",
-                    "",
-                ),
-            )
+            try:
+                text = scope.brief(template, track["key"], line(track["covers"]), owned)
+            except scope.Refused as error:
+                raise WizardError(f"template/{error}") from error
+            (tracks / f"{track['key'].upper()}.md").write_text(text, encoding="utf-8")
         self.fill(
             "docs/tracks/README.md",
             (

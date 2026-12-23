@@ -44,7 +44,7 @@ checks them.
 | `refresh <role>` | It is running, and it reported the current mandate card |
 | `end <role>` | It was seen running, if it delivered something |
 | `tik-ready` | Every stage has ended, and the PR is this wave's plan with passing CI |
-| `start-tok <tracks>` | The owner merged the TIK PR, main's CI passed, every requirement is measured, and none is built while it changes |
+| `start-tok <tracks>` | The owner merged the TIK PR, main's CI passed, every requirement is measured, none is built while it changes, and every part of the spec has a track |
 | `close` | Every agent has ended |
 | `use <action>` | The settings allow it, or an unused approval covers exactly that |
 | `notice <kind>` | The settings list that message, it wasn't already sent, and it is within contact hours |

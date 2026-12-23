@@ -18,7 +18,6 @@ import json
 import os
 import re
 import sys
-from fnmatch import fnmatchcase
 from pathlib import Path
 
 try:
@@ -30,6 +29,7 @@ except ImportError:
 
 import mandate
 import reviews
+import scope
 import spec_gap
 from shared import OWNERSHIP, ROOT, SETTINGS, Refused
 from version_control import settings, system
@@ -155,21 +155,29 @@ def spec_problems(tracks: list[str], ownership: dict, reviewed: str | None) -> l
         text = (known and source.read(spec_gap.SPEC, known)) or source.read(spec_gap.SPEC, version)
         waiting = spec_gap.to_measure(spec_gap.requirements(text or ""), spec_gap.measured(gap))
         found += [f"{name} isn't measured: {why}" for name, why in waiting.items()]
-    owner = next(
-        (
-            name
-            for name, track in ownership["tracks"].items()
-            if any(fnmatchcase(spec_gap.SPEC, path) for path in track.get("owns", []))
-        ),
-        None,
-    )
     rows = mandate.assignments(mandate.wave_record(ownership["planner"], version, source)[1])
     assigned = {
         track: set(re.findall(rf"\b{spec_gap.ID}\b", rows[track].get("Requirements", "")))
         for track in tracks
         if track in rows
     }
-    return found + spec_gap.conflicts(assigned, owner)
+    return found + spec_gap.conflicts(assigned, spec_gap.spec_owner(ownership))
+
+
+def agent_problems(ownership: dict, reviewed: str | None) -> list[str]:
+    """Return the parts of the spec that no track is responsible for yet."""
+    source = system()
+    version = source.latest()[0]
+    known = reviewed if re.fullmatch(r"\w[\w./-]*", reviewed or "") else None
+
+    def read(page: str) -> str | None:
+        return source.read(page, version)
+
+    def read_spec(page: str) -> str | None:
+        # The spec as SCOPE saw it. A later change waits for the next TIK.
+        return (known and source.read(page, known)) or read(page)
+
+    return scope.problems(read_spec, read, from_main(SETTINGS), ownership)
 
 
 def service() -> reviews.GitHub | reviews.ByHand:
@@ -306,6 +314,7 @@ def start_tok(state: dict, args: argparse.Namespace) -> str:
         (len(set(args.tracks)) == len(args.tracks), "a track is listed twice"),
     )
     checks = [(False, why) for why in spec_problems(args.tracks, ownership, state["reviewed"])]
+    checks += [(False, why) for why in agent_problems(ownership, state["reviewed"])]
     if not args.seen:
         merged = service().review(str(state["tik_pr"]))["state"] == "merged"
         problem = service().ci_problem(service().main())

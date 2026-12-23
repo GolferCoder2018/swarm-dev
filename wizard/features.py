@@ -20,6 +20,7 @@ OFFERED = {
     "coordinator": {"dot": "DOT", "grok-bot": "Grok Bot", "openclaw": "OpenClaw"},
     "contact_hours": {None: "Contact hours"},
     "draft_prs": {"allowed": "Standing permission to publish"},
+    "new_agents": {None: "Managing agent scope"},
     "agent_tools": {None: "Mandate cards"},
 }
 

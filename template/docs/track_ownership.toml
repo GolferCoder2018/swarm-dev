@@ -1,6 +1,9 @@
 # Which track may edit which files. CI checks this with
 # scripts/check_track_ownership.py. Patterns use fnmatch rules, so "*" also matches "/".
 #
+# except = ["src/api/search/*"] leaves part of a track's files to another track.
+# scripts/scope.py writes it when it splits a scope.
+#
 # strict = true makes hotspots and unmapped files fail instead of warn.
 # The api and web tracks are samples. Replace them with your own.
 
@@ -17,6 +20,7 @@ owns = [
   ".gitignore",
   ".p4ignore",
   "docs/README.md",
+  "docs/agent_coverage.md",
   "docs/repository-guide.md",
   "docs/reviews/*",
   "docs/roadmap.md",
@@ -34,6 +38,7 @@ owns = [
   "scripts/reviews.py",
   "scripts/setup.sh",
   "scripts/shared.py",
+  "scripts/scope.py",
   "scripts/spec_gap.py",
   "scripts/targets.py",
   "scripts/version_control.py",

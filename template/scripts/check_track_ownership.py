@@ -34,12 +34,15 @@ class Ownership:
     tracks: dict[str, list[str]]
     strict: set[str] = field(default_factory=set)
     hotspots: list[str] = field(default_factory=list)
+    # Paths inside a track's own that it left to another track.
+    excepts: dict[str, list[str]] = field(default_factory=dict)
 
     def owners(self, path: str) -> list[str]:
         return [
             name
             for name, patterns in self.tracks.items()
             if any(fnmatchcase(path, pattern) for pattern in patterns)
+            and not any(fnmatchcase(path, left) for left in self.excepts.get(name, []))
         ]
 
     def is_hotspot(self, path: str) -> bool:
@@ -61,6 +64,7 @@ def load_map(text: str | None = None) -> Ownership:
         tracks={name: spec["owns"] for name, spec in tracks.items()},
         strict={name for name, spec in tracks.items() if spec.get("strict", False)},
         hotspots=data.get("hotspots", {}).get("paths", []),
+        excepts={name: spec["except"] for name, spec in tracks.items() if "except" in spec},
     )
 
 

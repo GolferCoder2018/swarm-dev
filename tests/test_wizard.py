@@ -56,6 +56,7 @@ FORMS = {
     "docs/coordination/version-control.md",
     "docs/tracks/INTEGRATOR.md",
     "docs/tracks/RECORDER.md",
+    "docs/tracks/SCOPE.md",
     "docs/workstreams.md",
     "tests/README.md",
     "CONTRIBUTING.md",
@@ -541,6 +542,21 @@ class Features(WizardTest):
             new_repo.ask(next(q for q in QUESTIONS if q.id == "main_protection"))
         self.assertIn("Untested: host.", printed.getvalue())
 
+    def test_the_owner_chooses_whether_agents_may_be_added(self):
+        for answers, choice in (
+            (MINIMAL, "allowed"),
+            ({**MINIMAL, "new_agents": "ask"}, "ask"),
+        ):
+            with self.subTest(choice), tempfile.TemporaryDirectory() as folder:
+                self.target = Path(folder) / "project"
+                code, output = self.create(answers)
+                self.assertEqual(code, 0, output)
+                settings = tomllib.loads(self.read("docs/coordination/settings.toml"))
+                self.assertEqual(settings["authority"]["add_track"], choice)
+                self.assertIn("scope", settings["phases"]["tik"])
+        self.assertTrue(BY_ID["new_agents"].owner_only)
+        self.assertEqual(features.warning("new_agents"), "Untested.")
+
     def test_tested_choices_bring_no_warning(self):
         answers = {**MINIMAL, "version_control": "github", "coordinator": "DOT"}
         self.assertEqual(features.untested({**answers, "main_protection": "rules"}), [])
@@ -694,7 +710,7 @@ class Asking(WizardTest):
         *("Someone can save", "Save one.", "", "", "", "n"),
         # No gates. Release, coordination, commands, contact and license are skipped.
         "n",
-        *("",) * 15,
+        *("",) * 16,
     )
 
     def test_a_person_can_answer_and_create(self):

@@ -26,9 +26,16 @@ agent_account = ""
 
 [phases]
 # TIK stages, in order. Each one needs a brief in docs/tracks/.
-tik = ["fidelity", "recorder", "integrator"]
+tik = ["fidelity", "recorder", "scope", "integrator"]
 # How many TOK assignments may run at once. Set it to what you can review.
 max_parallel_tok = 3
+
+[agents]
+# SCOPE is untested: no real project has used it yet. To leave it out, remove it from tik above.
+# Documents whose "##" sections each need a responsible track. Every requirement always does.
+documents = ["docs/architecture.md"]
+# How many tracks it may add in one TIK.
+max_new_tracks = 1
 
 [authority]
 # "allowed" = COORDINATOR or the assigned agent may do it without asking each time.
@@ -36,6 +43,9 @@ max_parallel_tok = 3
 # "owner"   = the owner does it.
 # Anything not listed is "ask". Every line after deploy_test can never be "allowed".
 start_assigned_work = "allowed"
+# Add a track to the TIK PR, when part of the spec needs an agent. It exists only once the owner
+# merges that PR.
+add_track = "allowed"
 # Push its own branches and open draft PRs. Change this with scripts/publishing.py, which also
 # writes the permission in AGENTS.md, where agents' tools look for it.
 open_draft_pr = "ask"

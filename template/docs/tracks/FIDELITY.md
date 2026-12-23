@@ -1,6 +1,6 @@
 # Track FIDELITY — how far is the code from the spec?
 
-TIK, stage 1 of 3. Read-only. Use an agent that didn't build the work under review.
+TIK, stage 1. Read-only. Use an agent that didn't build the work under review.
 
 ## Scope
 

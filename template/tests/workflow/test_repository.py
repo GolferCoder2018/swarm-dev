@@ -35,6 +35,7 @@ class RepositoryRules(unittest.TestCase):
             "check_track_ownership.py --validate",
             "check_links.py",
             "spec_gap.py check",
+            "scope.py check",
         ):
             self.assertIn(command, script)
 
@@ -51,6 +52,7 @@ class RepositoryRules(unittest.TestCase):
             "scripts/wave.py",
             "scripts/mandate.py",
             "scripts/publishing.py",
+            "scripts/scope.py",
             "scripts/spec_gap.py",
             "scripts/targets.py",
             *([".githooks/pre-push"] if CHOSEN["system"] == "git" else []),

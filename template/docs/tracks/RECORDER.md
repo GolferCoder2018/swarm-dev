@@ -1,7 +1,7 @@
 # Track RECORDER — does the status match what merged?
 
-TIK, stage 2 of 3. Works on INTEGRATOR's branch, `integrator/tik-<n>`, before
-INTEGRATOR starts. Has no key, branch or PR of its own.
+TIK, stage 2. Works on INTEGRATOR's branch, `integrator/tik-<n>`, before
+SCOPE and INTEGRATOR start. Has no key, branch or PR of its own.
 
 ## Scope
 

@@ -1,7 +1,7 @@
 # TIK 1 — integrator
 
 A fictional record for a recipe-sharing app with `api` and `web` tracks. It shows what
-RECORDER and INTEGRATOR leave behind for the next wave.
+RECORDER, SCOPE and INTEGRATOR leave behind for the next wave.
 
 - **What changed:** Rolled up two merged PRs and planned the next TOK.
 - **Evidence actually run:** Ownership and link checks. No application tests.
@@ -14,6 +14,14 @@ RECORDER and INTEGRATOR leave behind for the next wave.
 - **PR range:** #1 to #2
 - **Updated:** roadmap status, API and WEB Done lists. Two progress files archived.
 - **Unresolved:** None.
+
+## Agents
+
+SCOPE covered all four requirements and five architecture sections. No track was added.
+
+- **Assigned:** R1, R2 and R4 to API. R3 to WEB.
+- **None:** `architecture.md: Technology`. It records choices and asks nobody to act.
+- **Considered:** a SEARCH track, because of F1. API has room for it, so it stays there.
 
 ## Findings
 

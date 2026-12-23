@@ -39,7 +39,8 @@ ones.
    that often need the same file should be one track.
 6. **Ownership map.** Replace the sample `api` and `web` tracks in
    `docs/track_ownership.toml`, their briefs and their rows in `docs/tracks/README.md`.
-   Track keys use lowercase letters only.
+   Track keys use lowercase letters only. If your spec has more documents, list them under
+   `[agents]` in the settings, so each section gets a responsible track.
 7. **Version control.** On GitHub, there is nothing to do. Otherwise copy your system's page from
    [`version-control/`](../version-control/README.md#use-one) over
    `docs/coordination/version-control.md`, correct its link to `settings.toml`, and set
@@ -73,7 +74,7 @@ ones.
 4. Add a dependency audit to CI and your package manager to `.github/dependabot.yml`.
 5. Create the state record with `scripts/wave.py init`, as described in
    `docs/coordination/state.md`.
-6. Run `tik-1`. COORDINATOR starts FIDELITY, then RECORDER, then INTEGRATOR. Merge the PR,
+6. Run `tik-1`. COORDINATOR starts FIDELITY, RECORDER, SCOPE and INTEGRATOR, one after the other. Merge the PR,
    and it starts the assigned tracks. Without an assistant, start each one yourself.
 
 ## Start smaller
@@ -86,4 +87,5 @@ You can add the parts one at a time. In order of value for effort:
 4. INTEGRATOR and the TIK/TOK rhythm
 5. FIDELITY, once you have enough requirements to drift from
 6. RECORDER, once status updates start to fall behind
-7. An assistant as COORDINATOR, once starting and checking agents takes too much of your time
+7. SCOPE, once some work has no clear owner. Until then, remove it from `tik` in the settings.
+8. An assistant as COORDINATOR, once starting and checking agents takes too much of your time
