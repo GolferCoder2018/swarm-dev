@@ -12,12 +12,19 @@ and the human stays in control of every merge.
 > files come from building private projects. The three-stage planning phase is newer and
 > still on trial, and the coordinator role was written down recently. Expect changes.
 
+## The idea
+
+Several agents building at once drift from what you asked for. This workflow treats that as a
+control problem. **The spec is the desired state, and the codebase is the actual state.** Each wave
+measures the gap, corrects the code and checks that the gap is shrinking. Only you can move the
+target. See [the feedback loop](docs/feedback-loop.md).
+
 ## How the workflow runs
 
 ```mermaid
 flowchart LR
   subgraph TIK["TIK: plan in series"]
-    F["FIDELITY<br/>Does the code match the specs?"] --> R["RECORDER<br/>What has merged?"]
+    F["FIDELITY<br/>How far is the code from the spec?"] --> R["RECORDER<br/>What has merged?"]
     R --> I["INTEGRATOR<br/>What happens next?"]
   end
   I --> G1{{"Human merges<br/>the TIK PR"}}
@@ -53,9 +60,7 @@ anything on your behalf. A small state machine refuses steps taken too early, su
 building before you merge the plan. You can give agents one standing permission to push their own
 branches, and they reread their job as they go. No assistant? You can do the job yourself.
 
-It works like a feedback loop. Each wave measures how far the code is from the spec, fixes the code
-and checks that the gap is shrinking. Only you can move the target. See the
-[full workflow map](docs/workflow.md).
+See the [full workflow map](docs/workflow.md).
 
 ## What the template gives you
 
@@ -96,6 +101,7 @@ script also uses its `gh` command. They work with a project in any language.
 | [`assistants/`](assistants/README.md) | What each assistant needs to be your coordinator |
 | [`version-control/`](version-control/README.md) | What the workflow means in GitHub, local Git, Perforce and others |
 | [`hooks/`](hooks/refresh.json) | An optional reminder for Codex and Claude Code |
+| [`docs/feedback-loop.md`](docs/feedback-loop.md) | The idea everything else rests on |
 | [`docs/workflow.md`](docs/workflow.md) | Roles, handoffs, gates and the files that carry them |
 | [`docs/lessons.md`](docs/lessons.md) | The problem behind each rule |
 | [`docs/adopting.md`](docs/adopting.md) | How to start a project or add this to one you have |

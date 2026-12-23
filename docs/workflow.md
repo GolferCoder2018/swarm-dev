@@ -2,34 +2,9 @@
 
 One wave is a TIK followed by a TOK. TIK decides what to build and TOK builds it.
 
-## It works like a feedback loop
-
-The spec is the setpoint and the codebase is the output. Each wave measures the error and
-corrects it:
-
-```mermaid
-flowchart LR
-  H["You<br/>North Star and decisions"] --> A["ARCHITECTURE"]
-  A -- "changes the target" --> S(["Spec"])
-  S -- "+" --> F{{"FIDELITY<br/>measures the gap"}}
-  F -- "gap" --> I["INTEGRATOR<br/>assigns fixes"]
-  I --> T["Tracks<br/>change the code"]
-  T --> C(["Codebase"])
-  C -- "−" --> F
-  C -. "Is this what I wanted?" .-> H
-```
-
-There are two loops. The inner one runs every wave and moves the code toward the spec. The outer one
-moves the spec toward what you want, and only you can start it.
-
-- **The whole gap is measured,** including requirements nobody has started. `docs/spec_gap.md` holds
-  the result, and TOK can't start while a requirement has no current measurement.
-- **The target moves only by decision.** A changed requirement must name one, and the trend shows
-  each gap that closed because the spec changed instead of the code.
-- **The target holds still during TOK.** A track can't build a requirement that ARCHITECTURE is
-  changing at the same time. It is built in the next wave.
-- **You can see whether it converges.** `scripts/spec_gap.py trend` warns when gaps stop shrinking
-  and no new spec explains it.
+It is a feedback loop. The spec is the desired state, the codebase is the actual state, and each wave
+measures the gap and corrects the code. Read [the feedback loop](feedback-loop.md) first. It explains
+why the roles and rules below exist.
 
 ## Roles
 

@@ -1,7 +1,7 @@
 # Why the rules exist
 
 Each rule answers a problem that came up, or nearly did, while running several agents
-on one codebase.
+on one codebase. [The feedback loop](feedback-loop.md) explains how the rules fit together.
 
 | Problem | Rule |
 | --- | --- |

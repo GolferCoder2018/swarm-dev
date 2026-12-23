@@ -82,9 +82,12 @@ Anyone can suggest a change, including an agent. COORDINATOR collects suggestion
 INTEGRATOR considers them at the next TIK.
 
 1. State the problem, with an example from a real wave.
-2. Change one part at a time.
+2. Change one part at a time, and keep the
+   [feedback loop](../workstreams.md#the-feedback-loop) whole. Every requirement is still measured
+   each wave, the result still reaches INTEGRATOR, only the owner moves the target, and someone
+   would notice if gaps stopped shrinking.
 3. Record it in [decisions](../decisions.md) with what you expect and when to review it.
 4. At the review, keep it, change it or undo it.
 
-The owner approves changes to the core rules, `[authority]` `scripts/wave.py`
-and the standing permission.
+The owner approves changes to the core rules, `[authority]`, `scripts/wave.py`,
+`scripts/spec_gap.py` and the standing permission.
