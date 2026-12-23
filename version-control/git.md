@@ -1,5 +1,7 @@
 # Version control: Git without GitHub
 
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
 Git on this computer, or on a host the scripts can't read, such as GitLab or Bitbucket.
 
 ## What the words mean here
@@ -42,3 +44,6 @@ The latest main and file ownership. COORDINATOR checks reviews, merges and CI, a
 
 Use your host's branch protection. A bare repository on your own computer has none, so check that
 `main` changed only when you merged.
+
+Set `blocked_by` in the [settings](../template/docs/coordination/settings.toml) to `"host"` once this is in place. The
+scripts can't check it, so test it yourself.

@@ -10,6 +10,7 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+import features
 from questions import (
     QUESTIONS,
     SYSTEMS,
@@ -24,13 +25,13 @@ from questions import (
     version_control_of,
 )
 
+from assistants import assistant_page
+
 SWARM_DEV = Path(__file__).resolve().parents[1]
 TEMPLATE = SWARM_DEV / "template"
-ASSISTANTS = SWARM_DEV / "assistants"
 VERSION_CONTROL = SWARM_DEV / "version-control"
 HOOK = SWARM_DEV / "hooks/refresh.json"
 HOOK_PAGES = {"codex": ".codex/hooks.json", "claude": ".claude/settings.json"}
-OTHER_NAMES = {"dots": "dot", "openaidot": "dot", "clawdbot": "openclaw", "moltbot": "openclaw"}
 
 
 class WizardError(Exception):
@@ -53,14 +54,6 @@ def bullets(entries: list[str]) -> str:
 def quoted(value: str | int | bool | list[str]) -> str:
     """Write text, a number or a list of text as TOML."""
     return json.dumps(value, ensure_ascii=False)
-
-
-def assistant_page(name: str) -> Path | None:
-    """Find the page for an assistant, however its name is typed."""
-    key = re.sub(r"[^a-z0-9]", "", name.lower())
-    pages = {path.stem.replace("-", ""): path for path in ASSISTANTS.glob("*.md")}
-    pages.pop("README", None)
-    return pages.get(OTHER_NAMES.get(key, key))
 
 
 def open_link(page: str) -> str:
@@ -277,6 +270,10 @@ class Project:
             for number, need in enumerate(self.answers["requirements"], 1)
             if not need.get("failure")
         ]
+        waiting += [
+            (f"Does this work here? {name} is untested", "Relying on it")
+            for name in features.untested(self.answers)
+        ]
         return waiting
 
     def decisions(self) -> None:
@@ -323,6 +320,8 @@ class Project:
                 self.answers.get("contact_days")
             ),
             "urgent = []": self.answers.get("urgent_messages"),
+            'blocked_by = "rules"': self.answers.get("main_protection"),
+            'agent_account = ""': line(self.answers.get("agent_account", "")),
             "max_parallel_tok = 3": self.answers.get("parallel_tracks"),
             "every_minutes = 5": self.answers.get("check_minutes"),
             "stalled_after_minutes = 30": self.answers.get("stalled_minutes"),
@@ -492,6 +491,13 @@ def run(command: list[str], folder: Path, env: dict | None = None) -> None:
         raise WizardError(f"{' '.join(command)} failed in the new project:\n{output}")
 
 
+def protection_of(answers: dict) -> dict[str, str]:
+    return {
+        "blocked_by": answers.get("main_protection", "rules"),
+        "agent_account": answers.get("agent_account", "").strip(),
+    }
+
+
 def ready_to_publish(answers: dict) -> tuple[dict | None, bool, list[str]]:
     """Ask GitHub about the repository, if one was named.
 
@@ -503,7 +509,9 @@ def ready_to_publish(answers: dict) -> tuple[dict | None, bool, list[str]]:
     if not name:
         later = "Agents will ask before each push, because no GitHub repository was named."
         return None, False, [later] if wanted else []
-    facts, found = publishing.check_repository(publishing.repository_name(name))
+    facts, found = publishing.check_repository(
+        publishing.repository_name(name), protection_of(answers)
+    )
     missing = [text for state, text in found if state == "missing"]
     if facts and facts["public"] and wanted and answers.get("public_pushes") != "yes":
         missing.append("it is public, and public_pushes isn't yes")

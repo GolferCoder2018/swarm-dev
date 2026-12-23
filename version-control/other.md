@@ -1,5 +1,7 @@
 # Version control: another system
 
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
 Any other way of tracking changes. Fill in this page before agents start.
 
 ## What the words mean here
@@ -36,3 +38,6 @@ matches the main line, so keep it up to date. COORDINATOR checks everything else
 ## Keep agents off the main line
 
 <How your system stops an agent from changing the main line, or how you would notice.>
+
+Set `blocked_by` in the [settings](../template/docs/coordination/settings.toml) to `"host"` once this is in place. The
+scripts can't check it, so test it yourself.

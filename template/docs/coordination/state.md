@@ -16,6 +16,8 @@ storage that both can reach, and set `WAVE_STATE` to the file's path there.
 
 ## The state machine
 
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
 `scripts/wave.py` keeps the state record and allows only these moves:
 
 ```mermaid
@@ -75,6 +77,8 @@ the review, such as a branch or changelist.
 
 ## Mandate cards
 
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
 `scripts/mandate.py <role>` prints a numbered card with the role's job, files, limits,
 assignment and stopping point. The number changes when any of those, or `AGENTS.md`, change on
 the main branch.
@@ -87,6 +91,8 @@ scripts/wave.py refresh api --card <number>
 ```
 
 ## Contact hours
+
+> **Untested.** No real project has used this yet. Try it with something harmless first.
 
 Set them in `[contact]` in the [settings](settings.toml): start, end, time zone, days and
 which messages are urgent. The default is any time.

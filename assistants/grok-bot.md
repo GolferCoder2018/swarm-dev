@@ -2,7 +2,7 @@
 
 xAI's always-on assistant. Each bot has its own cloud computer.
 
-**Status:** Not tried with this workflow. This page comes from xAI's guides, checked on
+**Untested.** No real project has used it with this workflow. This page comes from xAI's guides, checked on
 2026-12-22. Run the trial below, and correct what differs.
 
 | It must be able to | How this assistant does it | Limits |

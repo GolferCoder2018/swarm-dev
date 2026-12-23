@@ -5,11 +5,13 @@ COORDINATOR is the agent between the owner and everyone else. Its
 here covers only what differs: how one assistant starts agents, wakes up, remembers and asks
 for approval.
 
-| Assistant | Tried with this workflow? |
+| Assistant | State |
 | --- | --- |
-| [DOT](dot.md) | Yes, on a real project |
-| [Grok Bot](grok-bot.md) | Not yet |
-| [OpenClaw](openclaw.md), formerly Clawdbot | Not yet |
+| [DOT](dot.md) | Tested |
+| [Grok Bot](grok-bot.md) | Untested |
+| [OpenClaw](openclaw.md), formerly Clawdbot | Untested |
+
+[Tested](../docs/features.md) means it did its job on a real project.
 
 ## Use one
 
@@ -33,7 +35,8 @@ step you suggest. Then wait for my go-ahead.
 2. Fill it in from the assistant's own documentation, with links and the date you checked.
    Write "Not confirmed" instead of guessing.
 3. Add it to the table above.
-4. After a real trial, update its status and what you saw.
+4. Add it to the [feature list](../docs/features.md) as Untested, with the same label on its page.
+   After real use, change its state and say what you saw.
 
 If an assistant needs a change to the core rules to fit, treat that as a problem to discuss,
 not a setting.

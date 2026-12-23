@@ -27,6 +27,13 @@ REPO = {
     "permissions": {"admin": True, "push": True},
 }
 
+# What GitHub requires before a merge when everything is set up.
+STRICT = {
+    "required_approving_review_count": 1,
+    "dismiss_stale_reviews_on_push": True,
+    "require_code_owner_review": True,
+}
+
 
 @unittest.skipUnless(shutil.which("git"), "Git isn't installed")
 class Publishing(unittest.TestCase):
@@ -42,12 +49,16 @@ class Publishing(unittest.TestCase):
         text = ownership.read_text(encoding="utf-8").replace(publishing.SAMPLES, "")
         ownership.write_text(text + "\n[tracks.sample]\nowns = []\n", encoding="utf-8")
         self.on("git", "main", "github")
+        self.protect("rules", "")
         publishing.write(self.root, None)
         self.before = self.pages()
         self.git("init", "-q")
         self.git("remote", "add", "origin", "git@github.com:sam/notes.git")
         self.repo = {**REPO}
-        self.protected, self.rules = {"protected": True}, ([], "")
+        self.branch, self.classic = {"name": "main"}, None
+        self.rules = ([{"type": "pull_request", "ruleset_id": 5, "parameters": {**STRICT}}], "")
+        self.bypass = [{"actor_type": "RepositoryRole", "actor_id": 5}]
+        self.agent = {"permission": "write"}
         patch = mock.patch.object(publishing, "github", self.github)
         patch.start()
         self.addCleanup(patch.stop)
@@ -60,14 +71,28 @@ class Publishing(unittest.TestCase):
             text = re.sub(rf'^{name} = ".*"$', f'{name} = "{value}"', text, flags=re.MULTILINE)
         page.write_text(text, encoding="utf-8")
 
+    def protect(self, blocked_by="host", agent="notes-agent"):
+        page = self.root / publishing.SETTINGS
+        text = page.read_text(encoding="utf-8")
+        for name, value in (("blocked_by", blocked_by), ("agent_account", agent)):
+            text = re.sub(rf'^{name} = ".*"$', f'{name} = "{value}"', text, flags=re.MULTILINE)
+        page.write_text(text, encoding="utf-8")
+        self.before = self.pages()
+
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
 
     def github(self, path):
         if "/rules/" in path:
             return self.rules
+        if "/rulesets/" in path:
+            return ({} if self.bypass is None else {"bypass_actors": self.bypass}), ""
+        if "/collaborators/" in path:
+            return self.agent, "Not Found (HTTP 404)"
+        if path.endswith("/protection"):
+            return self.classic, self.rules[1] or "Branch not protected (HTTP 404)"
         if "/branches/" in path:
-            return self.protected, "Not Found (HTTP 404)"
+            return self.branch, "Branch not found (HTTP 404)"
         return (self.repo, "") if self.repo else (None, "Not Found (HTTP 404)")
 
     def pages(self):
@@ -158,19 +183,101 @@ class Publishing(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn("no longer matches", output)
 
-    def test_an_unprotected_main_branch_is_a_warning(self):
-        self.protected = {"protected": False}
-        for rules, expected in (
-            ((None, "Upgrade to GitHub Pro"), "paid plan"),
-            (([], ""), "require pull requests"),
-            (([{"type": "pull_request"}], ""), "main is protected"),
+    def test_with_rules_only_an_unprotected_branch_is_a_warning(self):
+        for rules, branch, expected in (
+            (
+                (None, "Upgrade to GitHub Pro or make this public (HTTP 403)"),
+                {},
+                "paid GitHub plan",
+            ),
+            (([], ""), {"name": "main"}, "require pull requests"),
+            (([], ""), None, "after the first push"),
         ):
-            self.rules = rules
-            code, output = self.run_command("check")
-            self.assertEqual(code, 0, output)
-            self.assertIn(expected, output)
-        self.protected, self.rules = None, ([], "")
-        self.assertIn("after the first push", self.run_command("check")[1])
+            self.rules, self.branch = rules, branch
+            for command in ("check", "protection"):
+                code, output = self.run_command(command)
+                self.assertEqual(code, 0, output)
+                self.assertIn(expected, output)
+                self.assertIn("share your GitHub account", output)
+                self.assertNotIn("should block", output)
+
+    def test_a_protected_branch_and_a_separate_account_are_enough(self):
+        self.protect()
+        code, output = self.run_command("protection")
+        self.assertEqual(code, 0, output)
+        self.assertIn("should block", output)
+        self.assertIn("have the agents' account try to merge", output)
+        self.assertNotIn("warning", output)
+        self.assertEqual(self.run_command("allow")[0], 0)
+
+    def test_every_way_past_the_protection_is_refused(self):
+        def rule(**change):
+            return [{"type": "pull_request", "ruleset_id": 5, "parameters": {**STRICT, **change}}]
+
+        cases = {
+            "paid GitHub plan": {"rules": (None, "Upgrade to GitHub Pro (HTTP 403)")},
+            "nothing blocks a merge": {"rules": ([{"type": "deletion"}], "")},
+            "without an approval": {"rules": (rule(required_approving_review_count=0), "")},
+            "after your approval": {"rules": (rule(dismiss_stale_reviews_on_push=False), "")},
+            "administers": {"agent": {"permission": "admin"}},
+            "can't push": {"agent": {"permission": "read"}},
+            "can't check what": {"agent": None},
+        }
+        self.protect()
+        usual = {name: getattr(self, name) for name in ("rules", "agent")}
+        for reason, change in cases.items():
+            with self.subTest(reason):
+                for name, value in {**usual, **change}.items():
+                    setattr(self, name, value)
+                self.refused(reason, "protection")
+                self.refused(reason, "allow")
+        for name, value in usual.items():
+            setattr(self, name, value)
+        self.protect(agent="")
+        self.refused("share your GitHub account", "allow")
+
+    def test_the_older_kind_of_branch_protection_counts_too(self):
+        self.protect()
+        self.rules = ([], "")
+        reviews = {
+            "required_approving_review_count": 1,
+            "dismiss_stale_reviews": True,
+            "require_code_owner_reviews": True,
+        }
+        self.classic = {"required_pull_request_reviews": reviews}
+        self.assertEqual(self.run_command("protection")[0], 0)
+        reviews["bypass_pull_request_allowances"] = {"users": [{"login": "notes-agent"}]}
+        self.refused("allowed to bypass", "protection")
+
+    def test_others_who_can_approve_or_bypass_are_pointed_out(self):
+        self.protect()
+        self.bypass = [{"actor_type": "RepositoryRole", "actor_id": 4}]
+        self.rules[0][0]["parameters"]["require_code_owner_review"] = False
+        code, output = self.run_command("protection")
+        self.assertEqual(code, 0, output)
+        self.assertIn("anyone who can push may approve", output)
+        self.assertIn("these may bypass the protection: RepositoryRole", output)
+        self.bypass = None
+        self.assertIn("accounts GitHub didn't name", self.run_command("protection")[1])
+
+    def test_a_mistyped_setting_never_passes(self):
+        for change in (("hots", "notes-agent"), ("host", "sam@example.com"), ("host", "../sam")):
+            self.protect(*change)
+            self.assertEqual(self.run_command("protection")[0], 1, change)
+            self.assertEqual(self.run_command("allow")[0], 1, change)
+
+    def test_other_systems_are_never_called_blocked(self):
+        self.protect()
+        self.on("perforce", "//depot/notes", "none")
+        code, output = self.run_command("protection")
+        self.assertEqual(code, 1)
+        self.assertIn("Not checked", output)
+
+    def test_older_projects_rely_on_rules(self):
+        page = self.root / publishing.SETTINGS
+        text = re.sub(r"(?ms)^\[main_protection\].*?(?=^\[)", "", page.read_text(encoding="utf-8"))
+        page.write_text(text, encoding="utf-8")
+        self.assertEqual(publishing.protection(self.root), publishing.UNPROTECTED)
 
     def test_a_page_without_the_section_is_reported(self):
         page = self.root / "AGENTS.md"

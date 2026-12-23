@@ -8,9 +8,9 @@ it without collisions. One assistant can be your main contact and run the others
 plan in series and build in parallel. Every file has at most one owner, CI enforces that,
 and the human stays in control of every merge.
 
-> **Status: first pass.** The document system, test setup, ownership rules and progress
-> files come from building private projects. The three-stage planning phase is newer and
-> still on trial, and the coordinator role was written down recently. Expect changes.
+> **Some of this is tested and some isn't.** The documents, one owner per file, TIK and TOK waves,
+> GitHub and DOT have done their job on real projects. Most of the scripts, settings and other
+> options are newer and haven't. See [which is which](docs/features.md) before you rely on one.
 
 ## The idea
 

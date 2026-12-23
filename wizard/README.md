@@ -1,5 +1,7 @@
 # New repository wizard
 
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
 Answer questions about your project and get a repository set up from the
 [template](../template/README.md). Your North Star, architecture, requirements, tracks and
 rollout plan are already in the right documents. It needs Python 3.11 or later, and Git if your
@@ -43,6 +45,7 @@ You are preparing decisions for the owner, not making them.
 4. **Write the answers file.** Follow the [example](../examples/new-repo-answers.json).
    - Ask the owner every question marked `owner_only`, in their words. Never answer one
      yourself or list it as an assumption.
+   - If a question has an `untested` note, tell the owner before they answer.
    - Leave out what nobody knows. The wizard records it as an open question.
    - Never invent a date, a security contact, a license or an approval. Don't name yourself
      as the coordinator unless the owner asks.
@@ -53,8 +56,8 @@ You are preparing decisions for the owner, not making them.
    python3 wizard/new_repo.py --check --answers answers.json
    ```
 
-6. **Show the owner a short summary** with your assumptions and the open questions. Wait
-   for their yes.
+6. **Show the owner a short summary** with your assumptions, the open questions and any
+   [untested features](../docs/features.md) they chose. Wait for their yes.
 7. **Create the project.**
 
    ```bash
@@ -70,7 +73,7 @@ Exit code 0 means done, 1 means something needs fixing, and 2 means the command 
 | Group | Topics | Goes to |
 | --- | --- | --- |
 | Purpose | Name, summary, North Star, what it must never become | `README.md` |
-| Where it lives | Version control system, its repository or depot path, and the machines it runs on | `docs/coordination/`, Git's `origin` |
+| Where it lives | Version control system, its repository or depot path, what stops an unapproved merge, and the machines it runs on | `docs/coordination/`, Git's `origin` |
 | Architecture | Your spec or a description, technology, services, data, rules | `docs/architecture.md`, `docs/repository-guide.md` |
 | Tracks | Parts that can be built separately, and their files | `docs/tracks/`, `docs/track_ownership.toml` |
 | Requirements | What it must do, with a check for each | `docs/requirements.md` |
@@ -96,10 +99,22 @@ Each project gets one page, `docs/coordination/version-control.md`, that says wh
 "PR" and "merge" mean in that system. Every agent reads it first. See
 [what each system can check](../version-control/README.md).
 
+## Stopping merges you didn't approve
+
+Agents are always told not to merge. The wizard asks whether something should also block it:
+
+| Choice | What it means |
+| --- | --- |
+| `host` | GitHub or your own server refuses the merge. On GitHub, agents need their own account. A private repository needs a paid plan, and a public one doesn't. |
+| `rules` | Nothing blocks it. This is the default. |
+
+If you name a GitHub repository, the wizard says whether the protection is in place and whether your
+plan allows it. A new repository can't be protected until something is pushed, so run
+`scripts/publishing.py protection` again after that.
+
 ## Letting agents publish without asking
 
 This is only for GitHub, because the wizard can't check the others. There, agents ask each time.
-
 
 Agents often stall because each push needs your approval in their own chat. If you choose
 `allowed`, the wizard writes a standing permission to `AGENTS.md`, in your name. It covers each
@@ -112,7 +127,7 @@ It checks these first, and leaves the permission out if one is missing:
 | You named a GitHub repository that exists | Agents ask. Run `scripts/publishing.py allow` later. |
 | Your `gh` account administers it and can push | Agents ask, and it says why |
 | It is private, or you accepted public pushes | Agents ask |
-| The main branch is protected | Only a warning, because GitHub may need a paid plan |
+| GitHub blocks unapproved merges, if you chose `host` | Agents ask until it does |
 
 It also names the repository as `origin` in the new project. Read the section in `AGENTS.md`
 before you commit it, because it speaks for you.

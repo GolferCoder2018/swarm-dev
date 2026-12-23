@@ -10,6 +10,7 @@ from pathlib import Path
 from zoneinfo import available_timezones
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "template/scripts"))
+import features
 import publishing
 import targets as machines
 import version_control
@@ -114,6 +115,25 @@ QUESTIONS = (
         "Such as my-name/my-project. Every agent needs access to it. Skip this if it doesn't "
         "exist yet.",
         needed_for="Sharing work between agents, CI and the wave script",
+    ),
+    Question(
+        "main_protection",
+        "Where it lives",
+        "What should stop an agent from merging without your approval?",
+        "host: GitHub or your own server blocks it. A private GitHub repository needs a paid plan "
+        "for this. A public one doesn't. rules: nothing blocks it, and agents are only told not to. "
+        "If skipped, rules.",
+        needed_for="Letting agents near the main branch",
+        choices=("host", "rules"),
+        owner_only=True,
+    ),
+    Question(
+        "agent_account",
+        "Where it lives",
+        "Which GitHub account will your agents sign in with?",
+        "A user name that isn't yours. If they share your account, GitHub can't tell their merges "
+        "from yours.",
+        owner_only=True,
     ),
     Question(
         "targets",
@@ -425,6 +445,8 @@ def applies(question: Question, answers: dict) -> bool:
         return answers.get("license") == "MIT"
     if question.id == "github_repo":
         return version_control_of(answers) == "github"
+    if question.id == "agent_account":
+        return answers.get("main_protection") == "host" and version_control_of(answers) == "github"
     if question.id == "depot_path":
         return version_control_of(answers) == "perforce"
     if question.id == "public_pushes":
@@ -459,7 +481,14 @@ def as_json() -> dict:
             "don't know. Only the owner may answer questions marked owner_only. Add an 'assumptions' list for anything you decided without being told."
         ),
         "questions": [
-            {key: value for key, value in asdict(question).items() if value not in ("", (), False)}
+            {
+                key: value
+                for key, value in {
+                    **asdict(question),
+                    "untested": features.warning(question.id),
+                }.items()
+                if value not in ("", (), False)
+            }
             for question in QUESTIONS
         ],
     }
@@ -617,6 +646,11 @@ def problems(answers: dict, require_all: bool = True) -> list[tuple[str, str]]:
                 found += [("depot_path", text) for text in texts]
             elif require_all:
                 found.append(("depot_path", "is required with version_control perforce"))
+    if "agent_account" in answers and not broken & {"agent_account", "main_protection"}:
+        account = {"blocked_by": "host", "agent_account": answers["agent_account"].strip()}
+        found += [("agent_account", text) for text in publishing.protection_problems(account)]
+        if not applies(BY_ID["agent_account"], answers):
+            found.append(("agent_account", "is only for main_protection host on GitHub"))
     repo = None if "github_repo" in broken else answers.get("github_repo")
     if repo and not publishing.repository_name(repo):
         found.append(("github_repo", "must look like owner/name, on github.com"))

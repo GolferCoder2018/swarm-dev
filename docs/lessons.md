@@ -21,6 +21,7 @@ on one codebase. [The feedback loop](feedback-loop.md) explains how the rules fi
 | Planning and building overlapped, so assignments changed mid-flight. | TOK starts only after the TIK PR is merged, main's CI passes and every TIK agent has ended. |
 | Agents stalled on files nobody had assigned. | Each assignment lists the shared and new files it needs. |
 | Passing offline tests was read as proof that the live system worked. | Report implemented, tested, merged, accepted and deployed separately. |
+| A finished feature with passing tests looked as proven as one in daily use. | Each feature is [Tested or Untested](features.md). Only real use makes it Tested. |
 | Agents with nothing to do invented work. | No assignment means report idle and stop. |
 
 ## Repository structure
@@ -54,6 +55,8 @@ on one codebase. [The feedback loop](feedback-loop.md) explains how the rules fi
 | A sent message was taken as proof that work had started. | Check the agent's actual state. |
 | An approval passed on by the coordinator was refused by the agent's own tools. | Never work around it. Ask the owner to approve that exact action in the agent's chat. |
 | Agents waited for approval before every push. | The owner can give one standing permission for track branches and draft PRs, after the project passes a check. |
+| Agents used the owner's GitHub account, so GitHub couldn't tell who merged. | Give agents their own account, and let the host block merges. A script checks both. |
+| A private repository on a free plan can't be protected. | It is a setting. The check names the plan as the reason, and the owner knows they rely on rules. |
 | A safety reviewer ignored permission passed on by the coordinator. | Put standing permission in `AGENTS.md`. Codex's [published rules](https://github.com/openai/codex/blob/main/codex-rs/prompts/templates/guardian/policy_template.md) trust that file and the owner's messages, but not other files. |
 | Agents drifted from their job in long chats. | They reread a numbered mandate card, and the coordinator is warned when it is old. Prefer a fresh chat per assignment. |
 | The state lived in one assistant's memory and chats. | Keep a state record outside it, with handover steps. |

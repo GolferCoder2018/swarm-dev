@@ -2,7 +2,7 @@
 
 An open-source assistant you run yourself. It was called Clawdbot, then Moltbot.
 
-**Status:** Not tried with this workflow. This page comes from OpenClaw's documentation,
+**Untested.** No real project has used it with this workflow. This page comes from OpenClaw's documentation,
 checked on 2026-12-22. Run the trial below, and correct what differs.
 
 | It must be able to | How this assistant does it | Limits |

@@ -17,9 +17,9 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "wizard"))
 
+import features
 import new_repo
 import publishing
-from generate import assistant_page
 from questions import (
     BY_ID,
     QUESTIONS,
@@ -30,6 +30,8 @@ from questions import (
     problems,
     time_zone,
 )
+
+from assistants import assistant_page
 
 EXAMPLE = json.loads((ROOT / "examples/new-repo-answers.json").read_text(encoding="utf-8"))
 MINIMAL = {
@@ -222,7 +224,7 @@ class Creating(WizardTest):
 class StandingPermission(WizardTest):
     """What the wizard does with GitHub's answers, which are made up here."""
 
-    def create_with(self, answers, repo=None, **change):
+    def create_with(self, answers, repo=None, blocked="Not Found (HTTP 404)", **change):
         known = {
             "full_name": "sam/notes",
             "default_branch": "main",
@@ -237,9 +239,13 @@ class StandingPermission(WizardTest):
         def github(path):
             if repo == "missing":
                 return None, "Not Found (HTTP 404)"
+            if "/collaborators/" in path:
+                return {"permission": "write"}, ""
+            if path.endswith("/protection") or "/rules/" in path:
+                return None, blocked
             if "/commits" in path:
                 return ([{}], "") if repo == "used" else (None, "Git Repository is empty.")
-            return ([] if "/rules/" in path else {**known, "protected": False}), ""
+            return known, ""
 
         with mock.patch.object(publishing, "github", github):
             code, output = self.create(answers)
@@ -261,9 +267,21 @@ class StandingPermission(WizardTest):
         self.assertEqual(choice, "allowed")
         self.assertIn("https://github.com/sam/notes.\nIt is private", text)
         self.assertIn("It speaks for you", output)
-        self.assertIn("main isn't protected", output)
+        self.assertIn("nothing blocks a merge into main", output)
+        self.assertIn("Only the rules in AGENTS.md", output)
         self.assertIn("sam/notes", self.origin())
         self.assertNotIn("already has commits", output)
+
+    def test_choosing_the_host_waits_until_it_blocks_merges(self):
+        answers = {**WANTED, "main_protection": "host", "agent_account": "notes-agent"}
+        choice, text, output = self.create_with(answers, blocked="Upgrade to GitHub Pro (HTTP 403)")
+        self.assertEqual((choice, text), ("ask", publishing.OFF))
+        self.assertIn("needs a paid GitHub plan", output)
+        self.assertIn("scripts/publishing.py protection", output)
+        self.assertEqual(
+            publishing.protection(self.target),
+            {"blocked_by": "host", "agent_account": "notes-agent"},
+        )
 
     def test_a_missing_repository_does_not(self):
         choice, text, output = self.create_with(WANTED, repo="missing")
@@ -289,7 +307,8 @@ class StandingPermission(WizardTest):
 
     def test_agents_can_see_that_only_the_owner_may_answer(self):
         questions = {q["id"]: q for q in new_repo.as_json()["questions"]}
-        for name in ("draft_prs", "public_pushes", "test_deploys"):
+        names = ("draft_prs", "public_pushes", "test_deploys", "main_protection", "agent_account")
+        for name in names:
             self.assertTrue(questions[name]["owner_only"])
         self.assertNotIn("owner_only", questions["name"])
 
@@ -358,7 +377,9 @@ class VersionControl(WizardTest):
         self.assertEqual(code, 0, output)
         settings = tomllib.loads(self.read("docs/coordination/settings.toml"))
         self.assertFalse((self.target / ".github").exists())
-        self.assertNotIn("GitHub", self.read("docs/decisions.md"))
+        decisions = self.read("docs/decisions.md").replace("Git without GitHub is untested", "")
+        self.assertNotIn("GitHub", decisions)
+        self.assertNotIn("Standing permission", decisions)
         self.assertIn("docs/coordination/version-control.md", output)
         self.assertNotIn("push them to a GitHub", output)
         return settings, output
@@ -397,10 +418,14 @@ class VersionControl(WizardTest):
 
     def test_a_person_is_asked_only_what_fits(self):
         ids = {"version_control", "depot_path", "github_repo", "draft_prs", "public_pushes"}
+        ids |= {"main_protection", "agent_account"}
         for typed, expected in (
-            (["perforce", "depot", "//depot/notes", "ask"], {"depot_path": "//depot/notes"}),
-            (["git", "ask"], {}),
-            (["", "sam/notes", "ask"], {"github_repo": "sam/notes"}),
+            (
+                ["perforce", "depot", "//depot/notes", "host", "ask"],
+                {"depot_path": "//depot/notes"},
+            ),
+            (["git", "", "ask"], {}),
+            (["", "sam/notes", "host", "a@b", "bot", "ask"], {"github_repo": "sam/notes"}),
         ):
             answers = {q.id: "x" for q in QUESTIONS if q.id not in ids}
             with (
@@ -416,7 +441,8 @@ class VersionControl(WizardTest):
         index = (folder / "README.md").read_text(encoding="utf-8")
 
         def words(path):
-            return re.findall(r"^\| ([^|]+) \|", path.read_text(encoding="utf-8"), re.MULTILINE)
+            text = path.read_text(encoding="utf-8").partition("## What the scripts check")[0]
+            return re.findall(r"^\| ([^|]+) \|", text, re.MULTILINE)
 
         used = ROOT / "template/docs/coordination/version-control.md"
         for name in SYSTEMS:
@@ -424,8 +450,101 @@ class VersionControl(WizardTest):
                 self.assertEqual(words(folder / f"{name}.md"), words(used))
                 self.assertIn(f"({name}.md)", index)
         self.assertEqual(
-            (folder / "github.md").read_text(encoding="utf-8"), used.read_text(encoding="utf-8")
+            (folder / "github.md")
+            .read_text(encoding="utf-8")
+            .replace("(../template/docs/coordination/", "("),
+            used.read_text(encoding="utf-8"),
         )
+
+
+class Features(WizardTest):
+    LABEL = "**Untested.**"
+
+    def section(self, link):
+        """Return the part of a page that a link leads to."""
+        page, _, anchor = link.partition("#")
+        text = (features.PAGE.parent / page).resolve().read_text(encoding="utf-8")
+        parts = re.split(r"^(?=#{1,2} )", text, flags=re.MULTILINE)
+        for part in parts:
+            title = part.partition("\n")[0].lstrip("# ").lower()
+            slug = re.sub(r"[^a-z0-9 -]", "", title).replace(" ", "-")
+            if part.startswith("#") and anchor in ("", slug):
+                return part
+        self.fail(f"{link} leads nowhere")
+
+    def test_every_page_carries_the_label_its_feature_has_in_the_list(self):
+        text = features.PAGE.read_text(encoding="utf-8")
+        rows = features.ROW.findall(text)
+        self.assertEqual(len(rows), text.count("\n| ["), "a row can't be read")
+        for name, link, state, evidence in rows:
+            with self.subTest(name):
+                self.assertIn(state, ("Tested", "Untested"))
+                self.assertGreater(len(evidence), 10)
+                self.assertEqual(self.LABEL in self.section(link), state == "Untested")
+        heading = text.index("\n## Untested\n")
+        for name, _, state, _ in rows:
+            self.assertEqual(text.index(f"| [{name}]") > heading, state == "Untested", name)
+
+    def test_no_label_is_left_without_a_feature(self):
+        listed = [
+            link
+            for _, link, state, _ in features.ROW.findall(features.PAGE.read_text(encoding="utf-8"))
+            if state == "Untested"
+        ]
+        labels = sum(
+            path.read_text(encoding="utf-8").count(self.LABEL)
+            for folder in ("assistants", "docs", "template", "version-control", "wizard")
+            for path in (ROOT / folder).rglob("*.md")
+        )
+        # The GitHub page has two labels, and an identical copy in the template.
+        self.assertEqual(labels, len(listed) + 2)
+
+    def test_everything_the_wizard_offers_is_in_the_list(self):
+        states = features.states()
+        for question_id, offered in features.OFFERED.items():
+            self.assertIn(question_id, {q.id for q in QUESTIONS})
+            for name in offered.values():
+                self.assertIn(name, states)
+        self.assertEqual(features.OFFERED["version_control"].keys(), SYSTEMS.keys())
+        pages = {path.stem for path in (ROOT / "assistants").glob("*.md")} - {"README"}
+        self.assertEqual(features.OFFERED["coordinator"].keys(), pages)
+
+    def test_the_tables_of_choices_agree_with_the_list(self):
+        listed = {
+            link.removeprefix("../"): state
+            for _, link, state, _ in features.ROW.findall(features.PAGE.read_text(encoding="utf-8"))
+        }
+        for folder in ("assistants", "version-control"):
+            text = (ROOT / folder / "README.md").read_text(encoding="utf-8")
+            rows = re.findall(r"^\| \[[^\]]+\]\(([\w-]+\.md)\).* \| (\w+) \|$", text, re.MULTILINE)
+            self.assertTrue(rows)
+            for page, state in rows:
+                self.assertEqual(listed[f"{folder}/{page}"], state, page)
+
+    def test_the_owner_is_told_which_choices_are_untested(self):
+        answers = {**MINIMAL, "main_protection": "host", "coordinator": "Clawdbot"}
+        self.assertEqual(features.untested(answers), ["Blocking unapproved merges", "OpenClaw"])
+        self.assertIn("Untested features: Blocking", new_repo.summary(answers, self.target))
+        _, output = self.create(answers)
+        self.assertIn("no real project has yet: Blocking unapproved merges, OpenClaw", output)
+        questions = self.read("docs/decisions.md").partition("## Open questions")[2]
+        self.assertIn("Blocking unapproved merges is untested", questions)
+        asked = {q["id"]: q.get("untested") for q in new_repo.as_json()["questions"]}
+        self.assertEqual(asked["main_protection"], "Untested: host.")
+        self.assertEqual(asked["coordinator"], "Untested, except DOT.")
+        self.assertIsNone(asked["name"])
+        printed = io.StringIO()
+        with (
+            mock.patch("builtins.input", return_value=""),
+            contextlib.redirect_stdout(printed),
+        ):
+            new_repo.ask(next(q for q in QUESTIONS if q.id == "main_protection"))
+        self.assertIn("Untested: host.", printed.getvalue())
+
+    def test_tested_choices_bring_no_warning(self):
+        answers = {**MINIMAL, "version_control": "github", "coordinator": "DOT"}
+        self.assertEqual(features.untested({**answers, "main_protection": "rules"}), [])
+        self.assertEqual(features.untested({"coordinator": "Something new"}), ["Something new"])
 
 
 class Refusing(WizardTest):
@@ -478,6 +597,12 @@ class Refusing(WizardTest):
                 {"version_control": "perforce", "depot_path": "//depot/notes/..."},
                 "must be a depot path",
             ),
+            "protection": ({"main_protection": "yes"}, "must be one of"),
+            "agent account": (
+                {"main_protection": "host", "agent_account": "sam@example.com"},
+                "GitHub user name",
+            ),
+            "stray account": ({"agent_account": "notes-agent"}, "only for main_protection host"),
             "stray depot": ({"depot_path": "//depot/notes"}, "only for version_control perforce"),
             "stray repository": (
                 {"version_control": "git", "github_repo": "sam/notes"},
@@ -560,9 +685,9 @@ class Assistants(unittest.TestCase):
 
 class Asking(WizardTest):
     PURPOSE = ("Notes", "Notes for one person.", "Nothing is lost.", "A team tool.")
-    # Version control, repository, machines, spec file, description, technology, services, data
-    # and rules are all skipped.
-    SKIP_ARCHITECTURE = ("",) * 9
+    # Version control, repository, protection, machines, spec file, description, technology,
+    # services, data and rules are all skipped.
+    SKIP_ARCHITECTURE = ("",) * 10
     REST = (
         *("app", "Everything", "", "n"),
         *("Save", "Save a note.", "Reload and see it.", "", "n"),

@@ -21,6 +21,7 @@ if sys.version_info < (3, 11):  # noqa: UP036 - explains the problem on an older
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import features
 from generate import WizardError, create, ready_to_publish
 from questions import QUESTIONS, Question, applies, as_json, problems, version_control_of
 
@@ -65,6 +66,8 @@ def ask(question: Question) -> object:
     """Ask one question. Returns None when it is skipped."""
     skip = "" if question.required else " Press Enter to skip."
     print(f"\n{question.ask}\n  {question.help}{skip}")
+    if warning := features.warning(question.id):
+        print(f"  {warning} See docs/features.md in swarm-dev.")
     if question.kind == "text":
         options = f" [{'/'.join(question.choices)}]" if question.choices else ""
         return ask_text(f"{options.strip()}> ", question.required) or None
@@ -130,6 +133,8 @@ def summary(answers: dict, target: Path) -> str:
         skipped = [name for name in skipped if name not in ("architecture", "data")]
     if skipped:
         lines.append(f"  Left open: {', '.join(skipped)}")
+    if untested := features.untested(answers):
+        lines.append(f"  Untested features: {', '.join(untested)}")
     return "\n".join(lines)
 
 
@@ -156,10 +161,19 @@ def finish(
     if version_control_of(answers) == "github":
         steps += [
             "Commit the files, and push them to a GitHub repository when you are ready.",
-            "Protect the main branch, and require the Tests and Track ownership checks.",
+            "Protect the main branch as docs/coordination/version-control.md says, then run "
+            "scripts/publishing.py protection."
+            if answers.get("main_protection") == "host"
+            else "Watch what gets merged. Only the rules in AGENTS.md keep agents from merging. To "
+            "have GitHub block it, see docs/coordination/version-control.md.",
         ]
     else:
         steps.append("Follow docs/coordination/version-control.md to store and protect the files.")
+    if untested := features.untested(answers):
+        steps.append(
+            f"Try these with something harmless first, because no real project has yet: "
+            f"{', '.join(untested)}. They are open questions in docs/decisions.md."
+        )
     steps += [
         "Create the state record with scripts/wave.py init, then start tik-1.",
     ]

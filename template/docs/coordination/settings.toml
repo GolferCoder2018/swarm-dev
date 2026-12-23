@@ -13,6 +13,17 @@ main = "main"
 # "none" suits local Git, other Git hosts, Perforce and everything else.
 reviews = "github"
 
+[main_protection]
+# What stops a merge the owner didn't approve. "host" is untested: no real project has used it yet.
+# "host"  = GitHub or your own server blocks it. Agents can't publish without asking until
+#           scripts/publishing.py protection finds it in place. A private GitHub repository needs a
+#           paid plan for this. A public one doesn't.
+# "rules" = nothing blocks it. AGENTS.md tells agents not to.
+blocked_by = "rules"
+# The GitHub account agents sign in with. It can push but isn't an administrator. "" means they
+# share the owner's, so GitHub can't tell their merges apart.
+agent_account = ""
+
 [phases]
 # TIK stages, in order. Each one needs a brief in docs/tracks/.
 tik = ["fidelity", "recorder", "integrator"]

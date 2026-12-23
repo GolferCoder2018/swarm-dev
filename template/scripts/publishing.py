@@ -4,6 +4,8 @@
   check   Say whether the project is ready for it. Changes nothing.
   allow   Write it to AGENTS.md and the settings, if the project is ready.
   ask     Remove it, so agents ask before each push and PR.
+  protection
+          Say whether anything would stop a merge the owner didn't approve.
 
 With it, agents may push their own branches and open draft PRs without asking each time.
 The permission belongs in AGENTS.md because agents' tools may not accept it from another
@@ -32,6 +34,10 @@ from version_control import settings
 
 TITLE = "Standing permission to publish"
 OFF = "None. The owner approves each push and each PR."
+PLAN = "a private repository needs a paid GitHub plan for this. Upgrade, or make it public"
+# How projects work until the owner chooses otherwise.
+UNPROTECTED = {"blocked_by": "rules", "agent_account": ""}
+LOGIN = r"[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}"
 SAMPLES = "The api and web tracks are samples."
 
 
@@ -52,7 +58,9 @@ def github(path: str) -> tuple[object, str]:
     return None, (result.stderr.strip() or "no answer").splitlines()[-1].removeprefix("gh: ")
 
 
-def check_repository(name: str) -> tuple[dict | None, list[tuple[str, str]]]:
+def check_repository(
+    name: str, chosen: dict[str, str]
+) -> tuple[dict | None, list[tuple[str, str]]]:
     """Ask GitHub about a repository. Returns its facts, and what is ready or missing."""
     repo, error = github(f"repos/{name}")
     if repo is None:
@@ -80,24 +88,121 @@ def check_repository(name: str) -> tuple[dict | None, list[tuple[str, str]]]:
         found.append(("warning", f"{name} is public, so everyone can read what agents push"))
     else:
         found.append(("ok", "it is private"))
-    found.append(check_protection(name, branch))
+    found += check_protection(name, branch, chosen)
     return facts, found
 
 
-def check_protection(name: str, branch: str) -> tuple[str, str]:
-    """Say whether GitHub would stop a direct push to the main branch."""
+def protection(root: Path) -> dict[str, str]:
+    """Return who blocks a merge the owner didn't approve, and which account agents use."""
+    page = tomllib.loads((root / SETTINGS).read_text(encoding="utf-8"))
+    return {**UNPROTECTED, **page.get("main_protection", {})}
+
+
+def protection_problems(chosen: dict[str, str]) -> list[str]:
+    found = []
+    if chosen["blocked_by"] not in ("host", "rules"):
+        found.append("blocked_by must be host or rules")
+    if chosen["agent_account"] and not re.fullmatch(LOGIN, chosen["agent_account"]):
+        found.append("agent_account must be a GitHub user name, without @ or an email address")
+    return found
+
+
+def review_rules(name: str, branch: str) -> tuple[dict | None, str]:
+    """Return what GitHub requires before a merge, from rulesets and branch protection.
+
+    The first value is None if nothing requires a pull request. Then the second says why.
+    """
     where = quote(branch, safe="")
-    known, error = github(f"repos/{name}/branches/{where}")
     rules, refused = github(f"repos/{name}/rules/branches/{where}")
-    if (known or {}).get("protected") or any(r["type"] == "pull_request" for r in rules or []):
-        return "ok", f"{branch} is protected"
-    if "Upgrade" in refused:
-        fix = "GitHub needs a paid plan to protect it in a private repository"
-    elif known is None:
-        fix = f"check it after the first push ({error})"
+    classic, error = github(f"repos/{name}/branches/{where}/protection")
+    if "Upgrade" in refused + error:
+        return None, PLAN
+    found, bypass = [], set()
+    for rule in rules or []:
+        if rule["type"] == "pull_request":
+            found.append(rule.get("parameters") or {})
+            ruleset, _ = github(f"repos/{name}/rulesets/{rule.get('ruleset_id')}")
+            if "bypass_actors" not in (ruleset or {}):
+                bypass.add("accounts GitHub didn't name")
+                continue
+            for actor in ruleset["bypass_actors"] or []:
+                # Role 5 is the repository's administrators. The agents' account can't be one.
+                if (actor["actor_type"], actor["actor_id"]) != ("RepositoryRole", 5):
+                    bypass.add(actor["actor_type"])
+    if reviews := (classic or {}).get("required_pull_request_reviews"):
+        found.append(
+            {
+                **reviews,
+                "dismiss_stale_reviews_on_push": reviews.get("dismiss_stale_reviews"),
+                "require_code_owner_review": reviews.get("require_code_owner_reviews"),
+            }
+        )
+        for kind, actors in (reviews.get("bypass_pull_request_allowances") or {}).items():
+            bypass |= {actor.get("login") or kind for actor in actors}
+    if not found:
+        known, _ = github(f"repos/{name}/branches/{where}")
+        return None, (
+            "require pull requests with your approval in the repository's settings"
+            if known
+            else "protect it after the first push"
+        )
+
+    def on(*keys: str) -> bool:
+        return any(rule.get(key) for rule in found for key in keys)
+
+    return {
+        "approvals": max(rule.get("required_approving_review_count") or 0 for rule in found),
+        "fresh": on("dismiss_stale_reviews_on_push", "require_last_push_approval"),
+        "code_owner": on("require_code_owner_review"),
+        "bypass": bypass,
+    }, ""
+
+
+def check_protection(name: str, branch: str, chosen: dict[str, str]) -> list[tuple[str, str]]:
+    """Say whether GitHub would stop a merge the owner didn't approve.
+
+    What is lacking is only a warning, unless the owner chose to have the host block it.
+    """
+    rules, why = review_rules(name, branch)
+    lacking, found = [], []
+    if rules is None:
+        lacking.append(f"nothing blocks a merge into {branch}: {why}")
     else:
-        fix = "require pull requests and passing checks in the repository's settings"
-    return "warning", f"{branch} isn't protected, so only rules keep agents off it: {fix}"
+        found.append(("ok", f"{branch} needs a pull request"))
+        if not rules["approvals"]:
+            lacking.append(f"{branch} can be merged into without an approval")
+        elif not rules["fresh"]:
+            lacking.append(
+                "an agent could push more after your approval, then merge. Dismiss approvals "
+                "when new commits are pushed"
+            )
+        if rules["approvals"] and not rules["code_owner"]:
+            found.append(
+                (
+                    "warning",
+                    "anyone who can push may approve. Require code owners to if that isn't you",
+                )
+            )
+    if agent := chosen["agent_account"]:
+        rights, error = github(f"repos/{name}/collaborators/{agent}/permission")
+        if rights is None:
+            lacking.append(f"can't check what {agent} may do in {name}: {error}")
+        elif rights["permission"] == "admin":
+            lacking.append(f"{agent} administers {name}, so it can get past the protection")
+        elif rights["permission"] != "write":
+            lacking.append(f"{agent} can't push to {name}")
+        else:
+            found.append(("ok", f"agents use {agent}, which can push but isn't an administrator"))
+        if rules and agent in rules["bypass"]:
+            lacking.append(f"{agent} is allowed to bypass the protection")
+    else:
+        lacking.append(
+            "agents share your GitHub account, so GitHub can't tell their merges from yours"
+        )
+    if rules and (others := rules["bypass"] - {agent}):
+        found.append(("warning", f"these may bypass the protection: {', '.join(sorted(others))}"))
+    state = "missing" if chosen["blocked_by"] == "host" else "warning"
+    return found + [(state, text) for text in lacking]
 
 
 def check_project(root: Path) -> list[tuple[str, str]]:
@@ -140,17 +245,57 @@ def write(root: Path, facts: dict | None) -> None:
     set_permission(root, TITLE, body, "open_draft_pr", choice)
 
 
+def connected(root: Path) -> str | None:
+    """Return owner/name of the GitHub repository this folder pushes to."""
+    origin = command("git", "remote", "get-url", "origin", root=root)
+    return repository_name(origin.stdout) if not origin.returncode else None
+
+
 def check(root: Path) -> tuple[dict | None, list[tuple[str, str]]]:
     found = check_project(root)
     if settings(root)["reviews"] != "github":
         return None, [*found, ("missing", "only a GitHub repository can be checked, so agents ask")]
-    origin = command("git", "remote", "get-url", "origin", root=root)
-    name = repository_name(origin.stdout) if not origin.returncode else None
+    chosen = protection(root)
+    if wrong := protection_problems(chosen):
+        return None, [*found, *(("missing", f"{SETTINGS}: {text}") for text in wrong)]
+    name = connected(root)
     if not name:
         problem = "this folder isn't connected to a repository on github.com"
         return None, [*found, ("missing", f"{problem}. Add it with git remote add origin.")]
-    facts, more = check_repository(name)
+    facts, more = check_repository(name, chosen)
     return facts, found + more
+
+
+def show_protection(root: Path) -> int:
+    """Print only what would stop a merge the owner didn't approve."""
+    chosen = protection(root)
+    if wrong := protection_problems(chosen):
+        raise Refused(*wrong)
+    name = connected(root) if settings(root)["reviews"] == "github" else None
+    if name:
+        repo, error = github(f"repos/{name}")
+        if repo is None:
+            raise Refused(f"can't read {name} on GitHub: {error}")
+        found = check_protection(repo["full_name"], repo["default_branch"], chosen)
+    else:
+        page = "docs/coordination/version-control.md"
+        print(f"Not checked. This works only with GitHub. Check it yourself, as {page} says.")
+        return 1
+    for state, text in found:
+        print(f"{state:<9}{text}")
+    if all(state != "missing" for state, _ in found) and chosen["blocked_by"] == "host":
+        print(
+            "GitHub's settings should block an unapproved merge. No real project has tested this yet."
+        )
+        print("Confirm it once: have the agents' account try to merge a harmless pull request.")
+        return 0
+    if chosen["blocked_by"] == "host":
+        print(
+            "Not in place yet. Until it is, only the rules in AGENTS.md keep agents from merging."
+        )
+        return 1
+    print("The settings rely on the rules in AGENTS.md to keep agents from merging.")
+    return 0
 
 
 def current(root: Path) -> str:
@@ -158,6 +303,8 @@ def current(root: Path) -> str:
 
 
 def run(args: argparse.Namespace, root: Path) -> int:
+    if args.command == "protection":
+        return show_protection(root)
     if args.command == "ask":
         write(root, None)
         print("Off. Agents ask before each push and PR. The owner commits or merges this.")
@@ -197,6 +344,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     allow = commands.add_parser("allow", help="write the permission, if the project is ready")
     allow.add_argument("--public", action="store_true", help="the owner accepts public pushes")
     commands.add_parser("ask", help="remove the permission")
+    commands.add_parser("protection", help="say whether an unapproved merge is blocked")
     try:
         return run(parser.parse_args(argv), root)
     except Refused as error:

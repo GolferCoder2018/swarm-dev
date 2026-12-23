@@ -18,6 +18,7 @@ Owner  <->  COORDINATOR  <->  agents
 | Messages | [messages.md](messages.md) | A report is missing something, or says too much |
 | Steps, state and handover | [state.md](state.md), `scripts/wave.py` | You add a step or a condition, or move the record |
 | Standing permission to publish | [AGENTS.md](../../AGENTS.md#standing-permission-to-publish), `scripts/publishing.py` | Agents keep waiting to push, or shouldn't any more |
+| What stops an unapproved merge | `[main_protection]` in the settings, `scripts/publishing.py protection` | You upgrade GitHub, or give agents their own account |
 | Version control | [version-control.md](version-control.md), `[version_control]` in the settings | You move to another system or host |
 | Machines it runs on | [targets.toml](targets.toml), `scripts/targets.py` | You add a machine, or change how to deploy to one |
 | Mandate cards | `scripts/mandate.py`, [state.md](state.md#mandate-cards) | Agents forget something the card should say |
@@ -38,6 +39,8 @@ Owner  <->  COORDINATOR  <->  agents
 
 ## Standing permission to publish
 
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
 Without it, agents wait for the owner before each push and each PR. With it, they may push
 branches named after their own track and open draft PRs. Everything else still needs approval.
 
@@ -48,7 +51,10 @@ scripts/publishing.py allow
 
 - It works only with GitHub. With another system, the owner approves each push.
 - `check` needs a GitHub repository the owner administers, a signed-in `gh`, and real tracks. It
-  warns if the repository is public or the main branch isn't protected.
+  warns if the repository is public.
+- If `blocked_by` is `"host"`, it also needs
+  [main to be protected](version-control.md#keep-agents-off-the-main-line). Otherwise that is a
+  warning.
 - `allow` writes the permission to `AGENTS.md` and the settings. Some tools accept it only from
   there or from the owner's own message, not from COORDINATOR or a track brief.
 - `ask` takes it away again.
@@ -58,6 +64,8 @@ It can't make a tool accept the permission. If one still refuses, the owner appr
 agent's chat.
 
 ## Where it runs
+
+> **Untested.** No real project has used this yet. Try it with something harmless first.
 
 The basic setup is a shared repository every agent can reach, and at least one machine to
 deploy to: this computer, a VM, a server or a hosting service. Describe each machine in

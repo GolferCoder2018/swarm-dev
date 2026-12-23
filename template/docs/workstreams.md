@@ -6,6 +6,8 @@ step to the next and keeps the owner informed.
 
 ## The feedback loop
 
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
 The spec is the target, and the code is what gets corrected. Each wave measures the gap between them
 and works to close it.
 

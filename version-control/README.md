@@ -4,12 +4,15 @@ The workflow needs separate workspaces, a way to propose a change, and an approv
 version control systems have all three under different names. Each page here says what the
 workflow's words mean in one of them.
 
-| System | Reads the main line | Checks file ownership | Checks reviews and CI | Tried? |
+| System | Reads the main line | Checks file ownership | Checks reviews and CI | State |
 | --- | --- | --- | --- | --- |
-| [GitHub](github.md) | Yes | Yes, in CI too | Yes | Its checks, on this repository |
-| [Git without GitHub](git.md) | Yes | Yes | By hand | In tests |
-| [Perforce](perforce.md) | Yes | Yes | By hand | Only against a stand-in |
-| [Something else](other.md) | No | Yes, from a list of changes | By hand | In tests |
+| [GitHub](github.md) | Yes | Yes, in CI too | Yes | Tested |
+| [Git without GitHub](git.md) | Yes | Yes | By hand | Untested |
+| [Perforce](perforce.md) | Yes | Yes | By hand | Untested |
+| [Something else](other.md) | No | Yes, from a list of changes | By hand | Untested |
+
+[Tested](../docs/features.md) means it did its job on a real project. The checking scripts themselves
+are untested on every system.
 
 "By hand" means COORDINATOR checks, then tells `scripts/wave.py` what it saw. The log keeps those
 words.

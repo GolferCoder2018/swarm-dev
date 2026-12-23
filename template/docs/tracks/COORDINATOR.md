@@ -54,7 +54,8 @@ Pass each stage's original report to the next one, not a summary of it. Use the
 - When `status` says a mandate has changed or is due, send a
   [refresh](../coordination/messages.md#refresh-a-mandate) and record the answer with `refresh`.
 - Before each TIK, run `scripts/publishing.py check` and `scripts/targets.py check`. If a
-  permission no longer fits, stop using it and tell the owner.
+  permission no longer fits, or the main branch has lost its protection, stop using it and tell the
+  owner.
 
 A refresh reminds an agent. It doesn't prove the agent complies, so still check its files and PR.
 

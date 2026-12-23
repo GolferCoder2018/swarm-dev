@@ -1,8 +1,10 @@
 # Version control: Perforce
 
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
 Perforce P4, with the main line in a depot. *Written from Perforce's
 [command reference](https://help.perforce.com/helix-core/server-apps/cmdref/current/Content/CmdRef/Home-cmdref.html)
-on December 22, 2026. Not yet tried on a real server.*
+on December 22, 2026.*
 
 ## What the words mean here
 
@@ -43,3 +45,6 @@ reviews, submits and CI, and adds `--seen "<what it saw>"` to those steps in `sc
 
 Give agents their own P4 accounts with `open` access to the main line. They can edit and shelve,
 but can't submit. Only the owner needs `write`.
+
+Set `blocked_by` in the [settings](../template/docs/coordination/settings.toml) to `"host"` once this is in place. The
+scripts can't check it, so test it yourself.

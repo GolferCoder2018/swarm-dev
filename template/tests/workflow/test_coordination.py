@@ -10,6 +10,7 @@ from zoneinfo import available_timezones
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import publishing
 import reviews
 import version_control
 
@@ -87,6 +88,9 @@ class Coordination(unittest.TestCase):
         self.assertIn(".coordination/", ignored)
         tracked = version_control.system(ROOT).files()
         self.assertEqual([name for name in tracked if name.startswith(".coordination")], [])
+
+    def test_the_main_protection_settings_make_sense(self):
+        self.assertEqual(publishing.protection_problems(publishing.protection(ROOT)), [])
 
     def test_the_version_control_settings_make_sense(self):
         chosen = version_control.settings(ROOT)

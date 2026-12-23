@@ -1,5 +1,7 @@
 # Adopting the template
 
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
 You need a shared repository every agent can reach, and Python 3.11 or later for the checks. The
 steps below use Git and GitHub. For anything else, start with
 [version control](../version-control/README.md).
@@ -64,9 +66,10 @@ ones.
 
 2. Merge the setup, or make the setup the first commit of a new project. The ownership
    check has nothing to enforce until the map is on your main branch.
-3. Protect your main branch. Require the `Tests` and `Track ownership` jobs. GitHub may
-   need a paid plan for this on private repositories. If yours can't, wait for green CI
-   before every merge.
+3. Decide what stops a merge you didn't approve, and set `[main_protection]`. GitHub can block it in a
+   public repository, or in a private one on a paid plan. Follow
+   `docs/coordination/version-control.md`, then run `scripts/publishing.py protection`. If yours
+   can't, wait for green CI before every merge, and look at what was merged after each wave.
 4. Add a dependency audit to CI and your package manager to `.github/dependabot.yml`.
 5. Create the state record with `scripts/wave.py init`, as described in
    `docs/coordination/state.md`.
