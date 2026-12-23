@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# COORDINATOR's private state record
+.coordination/
+
 # System and editor files
 .DS_Store
 .idea/

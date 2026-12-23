@@ -7,6 +7,7 @@ Your prompt names your track. If it doesn't, use the name of your clone folder,
 
 | Track | Key | Phase | Responsibility |
 | --- | --- | --- | --- |
+| [COORDINATOR](COORDINATOR.md) | none | Both | Start work, check it and keep the owner informed. |
 | [FIDELITY](FIDELITY.md) | none | TIK, stage 1 | Compare merged work with its specs. Read-only. |
 | [RECORDER](RECORDER.md) | none | TIK, stage 2 | Bring status and queues up to date. |
 | [INTEGRATOR](INTEGRATOR.md) | `integrator` | TIK, stage 3 | Decide, assign and own the map. |
@@ -14,11 +15,14 @@ Your prompt names your track. If it doesn't, use the name of your clone folder,
 | [API](API.md) | `api` | TOK | Sample track. Replace it. |
 | [WEB](WEB.md) | `web` | TOK | Sample track. Replace it. |
 
+Your start message comes from COORDINATOR, or from the owner if there isn't one. Reply with
+a [start receipt](../coordination/messages.md#start-receipt) before you begin.
+
 Use the [template](TRACK_TEMPLATE.md) to add a track.
 
 ## Do your work
 
-FIDELITY, RECORDER and INTEGRATOR follow their own briefs. For TOK tracks:
+COORDINATOR, FIDELITY, RECORDER and INTEGRATOR follow their own briefs. For TOK tracks:
 
 1. Finish your open PR before starting anything new.
 2. Take only your assignment from the latest wave record. If you have none, report that
@@ -34,7 +38,8 @@ FIDELITY, RECORDER and INTEGRATOR follow their own briefs. For TOK tracks:
    ```
 
 6. Add your [progress file](../progress/README.md).
-7. Report the result and stop. Publish only if you were asked to.
+7. Send your [final report](../coordination/messages.md#final-report) and stop. Publish only if
+   you were asked to.
 
 A queue item is done when the brief lists it under **Done**, a PR from its branch has
 merged, or its progress file is on main.

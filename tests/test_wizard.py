@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "wizard"))
 
 import new_repo
+from generate import assistant_page
 from questions import problems
 
 EXAMPLE = json.loads((ROOT / "examples/new-repo-answers.json").read_text(encoding="utf-8"))
@@ -35,6 +36,8 @@ FORMS = {
     "docs/progress/README.md",
     "docs/reviews/README.md",
     "docs/tracks/README.md",
+    "docs/coordination/assistant.md",
+    "docs/coordination/messages.md",
     "docs/tracks/INTEGRATOR.md",
     "docs/tracks/RECORDER.md",
     "docs/workstreams.md",
@@ -115,6 +118,25 @@ class Creating(WizardTest):
         self.assertEqual(tracks.keys(), {"integrator", "architecture", "app"})
         self.assertFalse((self.target / "docs/tracks/API.md").exists())
         self.assertIn("(decisions.md#open-questions)", self.read("docs/architecture.md"))
+
+    def test_the_named_assistant_gets_its_page_and_settings(self):
+        code, output = self.create(EXAMPLE)
+        self.assertEqual(code, 0, output)
+        settings = tomllib.loads(self.read("docs/coordination/settings.toml"))
+        self.assertEqual(settings["assistant"], "DOT")
+        self.assertEqual(settings["contact"]["hours"], "08:00 to 20:00 Pacific")
+        self.assertEqual(settings["authority"]["open_draft_pr"], "allowed")
+        self.assertEqual(settings["authority"]["merge"], "owner")
+        page = (ROOT / "assistants/dot.md").read_text(encoding="utf-8")
+        self.assertEqual(self.read("docs/coordination/assistant.md"), page)
+
+    def test_an_unknown_assistant_gets_the_blank_page(self):
+        code, output = self.create({**MINIMAL, "coordinator": 'My "Bot" \\ 2'})
+        self.assertEqual(code, 0, output)
+        settings = tomllib.loads(self.read("docs/coordination/settings.toml"))
+        self.assertEqual(settings["assistant"], 'My "Bot" \\ 2')
+        self.assertEqual(settings["authority"]["open_draft_pr"], "ask")
+        self.assertIn("<channel>", self.read("docs/coordination/assistant.md"))
 
     def test_nothing_is_committed_and_the_hook_is_on(self):
         self.create(MINIMAL)
@@ -210,6 +232,35 @@ class Refusing(WizardTest):
         self.assertEqual([p.name for p in self.folder.iterdir()], ["answers.json"])
 
 
+class Assistants(unittest.TestCase):
+    def test_a_page_is_found_however_the_name_is_typed(self):
+        names = {
+            "DOT": "dot.md",
+            "GROK-BOT": "grok-bot.md",
+            "Grok Bot": "grok-bot.md",
+            "Clawd-BOT": "openclaw.md",
+            "OpenClaw": "openclaw.md",
+        }
+        for name, page in names.items():
+            self.assertEqual(assistant_page(name).name, page)
+        for name in ("Readme", "Someone else", "!"):
+            self.assertIsNone(assistant_page(name))
+
+    def test_every_page_covers_the_same_abilities_and_trial(self):
+        def parts(path):
+            text = path.read_text(encoding="utf-8")
+            rows = re.findall(r"^\| ([^|]+) \|", text, re.MULTILINE)
+            return rows, text.partition("## Before real work")[2]
+
+        blank = parts(ROOT / "template/docs/coordination/assistant.md")
+        index = (ROOT / "assistants/README.md").read_text(encoding="utf-8")
+        for page in (ROOT / "assistants").glob("*.md"):
+            if page.name != "README.md":
+                with self.subTest(page.name):
+                    self.assertEqual(parts(page), blank)
+                    self.assertIn(f"({page.name})", index)
+
+
 class Asking(WizardTest):
     PURPOSE = ("Notes", "Notes for one person.", "Nothing is lost.", "A team tool.")
     # Spec file, description, technology, services, data and rules are all skipped.
@@ -218,7 +269,9 @@ class Asking(WizardTest):
         *("app", "Everything", "", "n"),
         *("Save", "Save a note.", "Reload and see it.", "", "n"),
         *("Someone can save", "Save one.", "", "", "", "n"),
-        *("n", "", "", "", "", "", ""),
+        # No gates. Release, coordination, commands, contact and license are skipped.
+        "n",
+        *("",) * 9,
     )
 
     def test_a_person_can_answer_and_create(self):

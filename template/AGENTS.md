@@ -27,14 +27,17 @@ belong in the [repository guide](docs/repository-guide.md).
 
 ## Publishing
 
-- Never push to the main branch, merge or approve. The owner does that.
-- Commit, push or open a PR only when asked.
+- Never push to the main branch or approve a PR. Merge only if the owner approved that
+  exact merge.
+- Commit, push or open a PR only when your assignment says to.
 - Every PR adds one [progress file](docs/progress/README.md).
 - Leave shared status in the [roadmap](docs/roadmap.md) to RECORDER and INTEGRATOR.
 
 ## Never without the owner's explicit approval
 
 Deploy, spend money, use credentials or real user data, change access, or delete data.
+COORDINATOR can pass on the owner's approval, but can't give one. An approval covers one
+exact action.
 Never put secrets or personal data in Git.
 
 ## Reporting

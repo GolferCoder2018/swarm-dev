@@ -5,7 +5,7 @@
 # The api and web tracks are samples. Replace them with your own.
 
 # The track that runs planning and may archive other tracks' progress files.
-coordinator = "integrator"
+planner = "integrator"
 
 [tracks.integrator]
 owns = [
@@ -20,6 +20,7 @@ owns = [
   "docs/reviews/*",
   "docs/roadmap.md",
   "docs/workstreams.md",
+  "docs/coordination/*",
   "docs/track_ownership.toml",
   "docs/tracks/*",
   "docs/progress/README.md",

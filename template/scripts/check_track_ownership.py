@@ -26,7 +26,7 @@ PROGRESS = re.compile(r"^docs/progress/\d{4}-\d{2}-\d{2}-([a-z]+)-[^/]+\.md$")
 
 @dataclass
 class Ownership:
-    coordinator: str
+    planner: str
     tracks: dict[str, list[str]]
     strict: set[str] = field(default_factory=set)
     hotspots: list[str] = field(default_factory=list)
@@ -53,7 +53,7 @@ def load_map(text: str | None = None) -> Ownership:
     data = tomllib.loads(text or (ROOT / MAP).read_text(encoding="utf-8"))
     tracks = data["tracks"]
     return Ownership(
-        coordinator=data["coordinator"],
+        planner=data["planner"],
         tracks={name: spec["owns"] for name, spec in tracks.items()},
         strict={name for name, spec in tracks.items() if spec.get("strict", False)},
         hotspots=data.get("hotspots", {}).get("paths", []),
@@ -84,9 +84,9 @@ def check(
 
     for status, path in changes:
         if match := PROGRESS.match(path):
-            # Only the coordinator archives other tracks' progress files.
-            if status == "D" and track not in (ownership.coordinator, match.group(1)):
-                result.errors.append(f"{path}: only {ownership.coordinator} may remove this")
+            # Only the planner archives other tracks' progress files.
+            if status == "D" and track not in (ownership.planner, match.group(1)):
+                result.errors.append(f"{path}: only {ownership.planner} may remove this")
             continue
         owners = ownership.owners(path)
         if len(owners) > 1:
@@ -104,8 +104,8 @@ def check(
 def validate(files: list[str], ownership: Ownership) -> Result:
     """Check the map itself against the files in the repository."""
     result = Result()
-    if ownership.coordinator not in ownership.tracks:
-        result.errors.append(f"coordinator {ownership.coordinator!r} is not a track")
+    if ownership.planner not in ownership.tracks:
+        result.errors.append(f"planner {ownership.planner!r} is not a track")
     for name in ownership.tracks:
         if not re.fullmatch(r"[a-z]+", name):
             result.errors.append(f"track key {name!r} must use lowercase letters only")

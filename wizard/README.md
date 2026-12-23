@@ -40,7 +40,8 @@ You are preparing decisions for the owner, not making them.
    milestones and the gates.
 4. **Write the answers file.** Follow the [example](../examples/new-repo-answers.json).
    - Leave out what nobody knows. The wizard records it as an open question.
-   - Never invent a date, a security contact, a license or an approval.
+   - Never invent a date, a security contact, a license or an approval. Don't name yourself
+     as the coordinator unless the owner asks.
    - List each thing you decided yourself in `assumptions`. It is recorded as Proposed.
 5. **Check it,** and fix what it reports.
 
@@ -69,6 +70,7 @@ Exit code 0 means done, 1 means something needs fixing, and 2 means the command 
 | Tracks | Parts that can be built separately, and their files | `docs/tracks/`, `docs/track_ownership.toml` |
 | Requirements | What it must do, with a check for each | `docs/requirements.md` |
 | Rollout | Milestones, target dates, approvals, release steps | `docs/roadmap.md`, `docs/decisions.md`, `docs/repository-guide.md` |
+| Coordination | Which assistant is your main contact, contact hours, draft PRs | `docs/coordination/` |
 | Working on it | Commands, security contact, license | `README.md`, `scripts/`, `SECURITY.md`, `LICENSE` |
 
 Names, summary, North Star, limits, tracks, requirements and milestones are needed. The

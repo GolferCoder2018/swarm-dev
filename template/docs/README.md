@@ -18,6 +18,7 @@ Each topic has one owning document. FIDELITY checks merged work against those ma
 | Priorities and status | [roadmap.md](roadmap.md) | No |
 | Confirmed open problems | [known_gaps.md](known_gaps.md) | No, but cite it |
 | How agents plan and build together | [workstreams.md](workstreams.md) | No |
+| Who talks to the owner, and what needs approval | [coordination/](coordination/README.md) | No |
 | Agent briefs | [tracks/](tracks/README.md) | No |
 | What each PR changed | [progress/](progress/README.md) | No |
 | Dated audits and reviews | [reviews/](reviews/README.md) | No |

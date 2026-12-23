@@ -6,6 +6,7 @@ One wave is a TIK followed by a TOK. TIK decides what to build and TOK builds it
 
 | Role | Phase | Question it answers | Writes | Never does |
 | --- | --- | --- | --- | --- |
+| **COORDINATOR** | Both | Is the right work moving, and does the human know? | Messages and a private state record | Set priorities, write code, approve |
 | **FIDELITY** | TIK, stage 1 | Does merged work match its specs? | Nothing. Returns a report. | Edit, assign, block |
 | **RECORDER** | TIK, stage 2 | What has actually merged? | Status text, Done lists, archive | Set priorities, clear gates |
 | **INTEGRATOR** | TIK, stage 3 | What should happen next? | Decisions, queues, ownership map | Write features, merge |
@@ -17,19 +18,37 @@ One wave is a TIK followed by a TOK. TIK decides what to build and TOK builds it
 
 | Step | Who | Starts when | Produces |
 | --- | --- | --- | --- |
-| 1 | FIDELITY | The last TOK is closed | Findings, each with evidence and a type |
+| 1 | FIDELITY | The last TOK is closed and main's CI passed | Findings, each with evidence and a type |
 | 2 | RECORDER | FIDELITY reports, or says why it can't | Accurate status on the TIK branch |
 | 3 | INTEGRATOR | RECORDER hands over the branch | A decision on every finding, and assignments |
 | 4 | Human | The TIK PR is ready | A merge, which starts TOK |
-| 5 | Up to three tracks | The TIK PR is merged | One tested PR each, or a documented blocker |
+| 5 | Up to three tracks | The TIK PR is merged and main's CI passed | One tested PR each, or a documented blocker |
 | 6 | Human | CI is green | Merges |
 | 7 | — | Every assigned track has reported | TOK closes |
 
 A missing FIDELITY or RECORDER report doesn't stop the wave. The next stage records
 why it is missing and continues.
 
-If a track needs a shared file that planning missed, INTEGRATOR may open one small PR
-that removes only that block. New priorities wait for the next TIK.
+If a track needs a shared file that planning missed, it stops. After TOK closes, INTEGRATOR
+may open one small PR that removes only that block. New priorities wait for the next TIK.
+
+COORDINATOR starts each step and checks that it began and ended. Without one, the human
+does that.
+
+## Between the human and the agents
+
+INTEGRATOR decides what happens next. COORDINATOR decides when it may start, and carries
+messages both ways. The role has a small fixed core and parts you can swap:
+
+| Part | Fixed or yours to change |
+| --- | --- |
+| Six core rules: one phase at a time, verify, never widen an approval, never work around a refusal, keep state outside memory, do each step once | Fixed. Changing one needs the human. |
+| Authority, contact hours, parallel limit, stages, reports | Yours, in `docs/coordination/settings.toml` |
+| How one assistant starts agents, wakes up and remembers | Swap `docs/coordination/assistant.md`. See [assistants](../assistants/README.md). |
+| Message templates and the state record | Yours to extend |
+
+A test checks the settings. Merging, deploying, spending, using real data, changing access
+and deleting data can never be set to run without the human.
 
 ## Handoffs live in the repository
 
@@ -40,6 +59,7 @@ Agents share no memory, so anything the next agent needs is a file.
 | `AGENTS.md` | Rules every agent follows | INTEGRATOR |
 | `docs/tracks/<TRACK>.md` | One agent's scope, queue, gates and done criteria | INTEGRATOR, RECORDER for Done lists |
 | `docs/track_ownership.toml` | Which track may edit which files | INTEGRATOR |
+| `docs/coordination/` | Who talks to the human, what needs approval, message templates | INTEGRATOR, with the human's approval |
 | `docs/progress/*.md` | What one PR changed and how it was tested | The track that opened the PR |
 | `docs/progress/*-integrator-tik-<n>.md` | One wave's findings, decisions and assignments | RECORDER, then INTEGRATOR |
 | `docs/requirements.md` | What the product must do, and how to check it | ARCHITECTURE |

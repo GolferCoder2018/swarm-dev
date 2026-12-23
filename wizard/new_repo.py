@@ -132,6 +132,8 @@ def finish(answers: dict, target: Path, path: Path) -> str:
     ]
     if answers.get("assumptions"):
         steps.append("Approve or change the assumptions listed there as Proposed.")
+    if name := answers.get("coordinator"):
+        steps.append(f"Check docs/coordination/, and run the trial in assistant.md with {name}.")
     steps += [
         "Commit the files, and push them to a GitHub repository when you are ready.",
         "Protect the main branch, and require the Tests and Track ownership checks.",

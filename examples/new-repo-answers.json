@@ -49,6 +49,9 @@
       "evidence": "The privacy rule is tested, and a backup has been restored."
     }
   ],
+  "coordinator": "DOT",
+  "contact_hours": "08:00 to 20:00 Pacific",
+  "draft_prs": "allowed",
   "run_command": "make dev",
   "test_command": "make test",
   "license": "none",

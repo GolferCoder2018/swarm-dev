@@ -20,7 +20,7 @@ sys.modules[spec.name] = checker
 spec.loader.exec_module(checker)
 
 SAMPLE = checker.Ownership(
-    coordinator="integrator",
+    planner="integrator",
     tracks={
         "integrator": ["docs/roadmap.md", "docs/progress/archive/*"],
         "docs": ["docs/requirements.md"],
@@ -30,6 +30,7 @@ SAMPLE = checker.Ownership(
     strict={"docs"},
     hotspots=["package.json"],
 )
+KEYLESS = {"coordinator", "fidelity", "recorder"}
 API_NOTE = ("A", "docs/progress/2030-01-02-api-search.md")
 TIK_NOTE = ("A", "docs/progress/2030-01-02-integrator-tik-1.md")
 
@@ -60,7 +61,7 @@ class Rules(unittest.TestCase):
         strict = run(("A", "docs/progress/2030-01-02-docs-x.md"), *paths)
         self.assertEqual(len(strict.errors), 2)
 
-    def test_only_the_coordinator_archives_other_tracks_progress(self):
+    def test_only_the_planner_archives_other_tracks_progress(self):
         removed = ("D", "docs/progress/2030-01-01-web-page.md")
         archived = ("A", "docs/progress/archive/2030-01-01-web-page.md")
         self.assertEqual(run(TIK_NOTE, removed, archived).errors, [])
@@ -116,7 +117,7 @@ class GitHistory(unittest.TestCase):
     def ownership_map(self, integrator, api):
         self.write(
             checker.MAP,
-            'coordinator = "integrator"\n'
+            'planner = "integrator"\n'
             f'[tracks.integrator]\nowns = ["{integrator}"]\n[tracks.api]\nowns = ["{api}"]\n',
         )
 
@@ -155,12 +156,12 @@ class GitHistory(unittest.TestCase):
 class ThisRepository(unittest.TestCase):
     def test_every_track_has_a_brief_and_a_roster_entry(self):
         roster = (ROOT / "docs/tracks/README.md").read_text(encoding="utf-8")
-        for key in [*checker.load_map().tracks, "fidelity", "recorder"]:
+        for key in [*checker.load_map().tracks, *KEYLESS]:
             self.assertTrue((ROOT / "docs/tracks" / f"{key.upper()}.md").is_file(), key)
             self.assertIn(f"({key.upper()}.md)", roster)
 
-    def test_fidelity_and_recorder_have_no_ownership_key(self):
-        self.assertFalse({"fidelity", "recorder"} & checker.load_map().tracks.keys())
+    def test_roles_that_own_no_files_have_no_ownership_key(self):
+        self.assertFalse(KEYLESS & checker.load_map().tracks.keys())
 
 
 if __name__ == "__main__":

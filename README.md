@@ -4,12 +4,13 @@ A repository and workflow template for building one project with several coding 
 at the same time, while one person stays in charge.
 
 It gives you a repository that explains and checks itself, and a way for agents to share
-it without collisions. Agents plan in series and build in parallel. Every file has at
-most one owner, CI enforces that, and only the human merges.
+it without collisions. One assistant can be your main contact and run the others. Agents
+plan in series and build in parallel. Every file has at most one owner, CI enforces that,
+and the human stays in control of every merge.
 
 > **Status: first pass.** The document system, test setup, ownership rules and progress
 > files come from building private projects. The three-stage planning phase is newer and
-> still on trial. Expect the templates to change.
+> still on trial, and the coordinator role was written down recently. Expect changes.
 
 ## How the workflow runs
 
@@ -37,6 +38,19 @@ flowchart LR
    and opens its own pull request.
 4. **The human** reviews and merges those. The next TIK checks the result.
 
+**COORDINATOR** runs this loop for you. It starts agents, checks what they did, and brings
+you updates and decisions:
+
+```mermaid
+flowchart LR
+  H["You"] <-- "goals and decisions<br/>updates and questions" --> C["COORDINATOR<br/>DOT, Grok Bot, OpenClaw or you"]
+  C <-- "assignments<br/>receipts and reports" --> A["FIDELITY, RECORDER,<br/>INTEGRATOR and tracks"]
+  C -. "checks" .-> G["GitHub and CI"]
+```
+
+Its rules are the same for every [assistant](assistants/README.md), and it can't approve
+anything on your behalf. No assistant? You can do the job yourself.
+
 See the [full workflow map](docs/workflow.md).
 
 ## What the template gives you
@@ -55,6 +69,7 @@ docs/
   decisions.md           Approvals and gates
   known_gaps.md          Confirmed open problems
   workstreams.md         How planning and building alternate
+  coordination/          Your contact, settings, messages and handover
   track_ownership.toml   Which track may edit which files
   tracks/                One brief per agent
   progress/              One note per PR
@@ -72,6 +87,7 @@ language.
 | Path | Contents |
 | --- | --- |
 | [`wizard/`](wizard/README.md) | Creates a new repository from your answers |
+| [`assistants/`](assistants/README.md) | What each assistant needs to be your coordinator |
 | [`docs/workflow.md`](docs/workflow.md) | Roles, handoffs, gates and the files that carry them |
 | [`docs/lessons.md`](docs/lessons.md) | The problem behind each rule |
 | [`docs/adopting.md`](docs/adopting.md) | How to start a project or add this to one you have |

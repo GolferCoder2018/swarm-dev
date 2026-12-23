@@ -14,6 +14,8 @@ from questions import QUESTIONS, track_key, track_paths
 
 SWARM_DEV = Path(__file__).resolve().parents[1]
 TEMPLATE = SWARM_DEV / "template"
+ASSISTANTS = SWARM_DEV / "assistants"
+OTHER_NAMES = {"dots": "dot", "openaidot": "dot", "clawdbot": "openclaw", "moltbot": "openclaw"}
 
 
 class WizardError(Exception):
@@ -31,6 +33,19 @@ def line(text: str) -> str:
 
 def bullets(entries: list[str]) -> str:
     return "\n".join(f"- {line(entry)}" for entry in entries)
+
+
+def quoted(value: str | list[str]) -> str:
+    """Write text, or a list of text, as TOML."""
+    return json.dumps(value, ensure_ascii=False)
+
+
+def assistant_page(name: str) -> Path | None:
+    """Find the page for an assistant, however its name is typed."""
+    key = re.sub(r"[^a-z0-9]", "", name.lower())
+    pages = {path.stem.replace("-", ""): path for path in ASSISTANTS.glob("*.md")}
+    pages.pop("README", None)
+    return pages.get(OTHER_NAMES.get(key, key))
 
 
 def open_link(page: str) -> str:
@@ -67,6 +82,7 @@ class Project:
         self.requirements()
         self.roadmap()
         self.decisions()
+        self.coordination()
         self.track_files()
         self.scripts()
 
@@ -275,6 +291,22 @@ class Project:
             ),
         )
 
+    def coordination(self) -> None:
+        name = line(self.answers.get("coordinator", ""))
+        hours = line(self.answers.get("contact_hours", "")) or "any time"
+        self.fill(
+            "docs/coordination/settings.toml",
+            ('assistant = "none"', f"assistant = {quoted(name or 'none')}"),
+            ('hours = "any time"', f"hours = {quoted(hours)}"),
+            ('open_draft_pr = "ask"', f'open_draft_pr = "{self.answers.get("draft_prs", "ask")}"'),
+        )
+        if name:
+            page = "docs/coordination/assistant.md"
+            if known := assistant_page(name):
+                shutil.copyfile(known, self.root / page)
+            else:
+                self.fill(page, ("# Assistant: <name>", f"# Assistant: {name}"))
+
     def track_files(self) -> None:
         tracks = self.root / "docs/tracks"
         for sample in ("API.md", "WEB.md"):
@@ -332,8 +364,7 @@ class Project:
             ),
         )
         entries = "\n\n".join(
-            f"[tracks.{t['key']}]\nowns = {json.dumps(t['paths'], ensure_ascii=False)}"
-            for t in self.tracks
+            f"[tracks.{t['key']}]\nowns = {quoted(t['paths'])}" for t in self.tracks
         )
         self.fill(
             "docs/track_ownership.toml",

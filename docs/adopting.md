@@ -33,8 +33,10 @@ ones.
 6. **Ownership map.** Replace the sample `api` and `web` tracks in
    `docs/track_ownership.toml`, their briefs and their rows in `docs/tracks/README.md`.
    Track keys use lowercase letters only.
-7. **Tests.** Add your linters and tests to `scripts/test.sh`, with network access blocked.
-8. **Security contact,** in `SECURITY.md`, and your own `LICENSE`.
+7. **Coordination.** Set who may do what in `docs/coordination/settings.toml`. To use an
+   assistant as your main contact, follow [its page](../assistants/README.md#use-one).
+8. **Tests.** Add your linters and tests to `scripts/test.sh`, with network access blocked.
+9. **Security contact,** in `SECURITY.md`, and your own `LICENSE`.
 
 ## Turn it on
 
@@ -50,8 +52,8 @@ ones.
    need a paid plan for this on private repositories. If yours can't, wait for green CI
    before every merge.
 4. Add a dependency audit to CI and your package manager to `.github/dependabot.yml`.
-5. Run `tik-1`. Start FIDELITY, then RECORDER, then INTEGRATOR. Merge the PR and start
-   the assigned tracks.
+5. Run `tik-1`. COORDINATOR starts FIDELITY, then RECORDER, then INTEGRATOR. Merge the PR,
+   and it starts the assigned tracks. Without an assistant, start each one yourself.
 
 ## Start smaller
 
@@ -63,3 +65,4 @@ You can add the parts one at a time. In order of value for effort:
 4. INTEGRATOR and the TIK/TOK rhythm
 5. FIDELITY, once you have enough requirements to drift from
 6. RECORDER, once status updates start to fall behind
+7. An assistant as COORDINATOR, once starting and checking agents takes too much of your time

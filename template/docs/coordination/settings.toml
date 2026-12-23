@@ -1,0 +1,42 @@
+# The owner's choices for how work is coordinated. COORDINATOR follows the version on the
+# main branch. Only the owner approves a change here. tests/workflow checks the values.
+
+# Who coordinates. "none" means the owner does. Details go in assistant.md.
+assistant = "none"
+
+[phases]
+# TIK stages, in order. Each one needs a brief in docs/tracks/.
+tik = ["fidelity", "recorder", "integrator"]
+# How many TOK assignments may run at once. Set it to what you can review.
+max_parallel_tok = 3
+
+[authority]
+# "allowed" = COORDINATOR or the assigned agent may do it without asking each time.
+# "ask"     = the owner approves each one, then the agent does it.
+# "owner"   = the owner does it.
+# Anything not listed is "ask". The last six can never be "allowed".
+start_assigned_work = "allowed"
+open_draft_pr = "ask"
+merge = "owner"
+deploy = "owner"
+spend_money = "ask"
+use_real_data = "ask"
+change_access = "owner"
+delete_data = "ask"
+
+[contact]
+# When routine messages may be sent. Work that is already approved can continue any time.
+hours = "any time"
+# Messages worth sending. Each has a template in messages.md.
+send = ["phase_update", "decision_request", "merge_notice", "scorecard"]
+
+[checks]
+# How often to look for changes if nothing wakes the assistant sooner.
+every_minutes = 5
+# Tell the owner when no work can move for this long.
+stalled_after_minutes = 30
+
+[records]
+# Where the live state is kept. It holds chat links and approvals, so keep it private and
+# out of Git. Choose somewhere a replacement assistant can also reach.
+state = ".coordination/state.toml"

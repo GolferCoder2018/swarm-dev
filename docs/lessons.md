@@ -14,7 +14,7 @@ on one codebase.
 | Documents and code drifted apart in ways their authors didn't notice. | FIDELITY uses an agent that didn't build the work. |
 | A reviewer with blocking power would become a second decision-maker. | Findings are advisory, but each one needs a recorded decision. |
 | Splitting planning into stages could mean more PRs for the human. | RECORDER and INTEGRATOR share one branch and one PR. |
-| Planning and building overlapped, so assignments changed mid-flight. | TOK starts only when the TIK PR is merged. |
+| Planning and building overlapped, so assignments changed mid-flight. | TOK starts only after the TIK PR is merged, main's CI passes and every TIK agent has ended. |
 | Agents stalled on files nobody had assigned. | Each assignment lists the shared and new files it needs. |
 | Passing offline tests was read as proof that the live system worked. | Report implemented, tested, merged, accepted and deployed separately. |
 | Agents with nothing to do invented work. | No assignment means report idle and stop. |
@@ -42,7 +42,34 @@ on one codebase.
 | An agent's guess looks like the owner's decision. | Guesses are recorded as Proposed until the owner approves them. |
 | A rollout date starts to override quality. | A target never overrides an acceptance check or a gate. |
 
+## Coordinating agents
+
+| Problem | Rule |
+| --- | --- |
+| TIK finished but TOK never started, and nobody noticed. | Every start needs a receipt. Every waiting track has a reason and a trigger. |
+| A sent message was taken as proof that work had started. | Check the agent's actual state. |
+| An approval passed on by the coordinator was refused by the agent's own tools. | Never work around it. Ask the owner to approve that exact action in the agent's chat. |
+| The state lived in one assistant's memory and chats. | Keep a state record outside it, with handover steps. |
+| Progress updates repeated an old score. | Count requirements with evidence, and compare with the last scorecard. A score may fall. |
+| Overlapping checks could send a notice twice or start work twice. | Record each step, and look there before acting. |
+| Rules written around one assistant don't move to another. | Keep what differs on one page per assistant. |
+
 ## Still open
+
+**Ideas to try next**
+
+- **Enforce the steps with a small program.** Today COORDINATOR follows written rules. A
+  script could refuse a step whose conditions aren't met, and record it only once.
+- **React to events.** Checking every few minutes works, but it's slow and can be late. PR,
+  CI and agent-finished events could trigger work, with checks as a backup.
+- **Make approvals travel.** An approval tied to one commit and action, with an expiry, could
+  be checked by the agent that uses it. The agent's tools would have to accept it.
+- **Add a shorter TIK for urgent releases.** What can be skipped safely, and who decides?
+- **Test the whole release sooner.** Several finished pieces don't prove that they work
+  together. A release may need its own end-to-end check.
+
+**Questions**
+
 
 - Each PR now names the requirement it meets, so the human can catch drift before merging.
   Does that work, or does it become a box to tick?

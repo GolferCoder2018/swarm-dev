@@ -168,6 +168,26 @@ QUESTIONS = (
         needed_for="The first release",
     ),
     Question(
+        "coordinator",
+        "Coordination",
+        "Which assistant will run the workflow and be your main contact?",
+        "Such as DOT, Grok Bot or OpenClaw. Skip this to do it yourself for now.",
+    ),
+    Question(
+        "contact_hours",
+        "Coordination",
+        "When may it send you routine messages?",
+        "Example: 08:00 to 20:00 Pacific. Skip this to allow any time.",
+    ),
+    Question(
+        "draft_prs",
+        "Coordination",
+        "May agents open draft PRs for assigned work without asking each time?",
+        "Choose allowed or ask. Merging, deploying and spending always need you. "
+        "If skipped, they ask.",
+        choices=("ask", "allowed"),
+    ),
+    Question(
         "run_command",
         "Working on it",
         "Which command will run it locally?",

@@ -1,7 +1,8 @@
 # Workstreams
 
 How several agents work on this project at once. Work moves in waves. TIK plans in
-series, then TOK builds in parallel.
+series, then TOK builds in parallel. [COORDINATOR](tracks/COORDINATOR.md) moves it from one
+step to the next and keeps the owner informed.
 
 ## TIK and TOK waves
 
@@ -18,15 +19,18 @@ continues.
 All three use the same main commit. Later merges wait for the next TIK. The result is
 one PR.
 
-**2. TOK runs assigned tracks in parallel.** It starts when the owner merges the TIK PR.
-Run at most three assignments at once. Fill a free slot from the assignments already in
-the wave record.
+**2. TOK runs assigned tracks in parallel.** It starts when the owner has merged the TIK PR,
+main's CI has passed and every TIK agent has ended. The
+[settings](coordination/settings.toml) limit how many run at once. A slot is free when its
+agent ends, even if CI is still running. Fill it from the assignments already in the wave
+record.
 
-If a track needs a shared file that TIK missed, INTEGRATOR may open one small PR that
-only removes that block. It can't change priorities or add assignments.
+If a track needs a shared file that TIK missed, it stops and reports it. The others finish.
+After TOK closes, INTEGRATOR may open one small PR that only removes that block. It can't
+change priorities or add assignments.
 
-**3. TOK closes** when every assigned track reports a tested PR, a tested local branch
-if it wasn't asked to publish, or a blocker with evidence.
+**3. TOK closes** when every assigned track's agent has ended with a tested PR, a tested
+local branch if it wasn't asked to publish, or a blocker with evidence.
 
 Start another TIK only when something has changed: a merge, a review, a CI result or an
 owner decision. Neither phase gives permission to merge, deploy or spend.
