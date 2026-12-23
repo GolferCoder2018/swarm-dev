@@ -1,0 +1,56 @@
+{
+  "name": "Recipe Box",
+  "summary": "A shared recipe box for families who cook from the same recipes.",
+  "north_star": "A family should always find the version of a recipe they trust, with the changes they made last time.",
+  "never": "A social network, or a place that sells people's data.",
+  "architecture": "A web page talks to one HTTP API. The API owns the rules and is the only part that reads or writes the database.",
+  "stack": "Python 3.12 with FastAPI, SQLite, and TypeScript with React.",
+  "services": ["Email delivery for invitations. If it is down, show a link the owner can copy."],
+  "data": "Recipes, names and email addresses, kept until the owner deletes them.",
+  "rules": [
+    "A deleted recipe is never shown again.",
+    "A person sees only the boxes they were invited to."
+  ],
+  "tracks": [
+    {"name": "API", "covers": "The server, its rules and stored data"},
+    {"name": "WEB", "covers": "The pages people use"}
+  ],
+  "requirements": [
+    {
+      "name": "Save a recipe",
+      "must": "Save a recipe with a title, ingredients and steps.",
+      "check": "Save a recipe, reload the page and see it in the list.",
+      "failure": "Say it wasn't saved and keep what the person typed."
+    },
+    {
+      "name": "Delete a recipe",
+      "must": "Remove a recipe for everyone in the box.",
+      "check": "Delete a recipe. It is gone from the list and from search."
+    }
+  ],
+  "milestones": [
+    {
+      "outcome": "One person can save and find recipes",
+      "check": "Save three recipes and find each one by title.",
+      "track": "API",
+      "target": "2030-02-01"
+    },
+    {
+      "outcome": "A family can share one box",
+      "check": "Invite someone. They see the same recipes and no other box.",
+      "track": "WEB",
+      "depends_on": ["M1"],
+      "target": "2030-03-15"
+    }
+  ],
+  "gates": [
+    {
+      "blocks": "Inviting people outside the family",
+      "evidence": "The privacy rule is tested, and a backup has been restored."
+    }
+  ],
+  "run_command": "make dev",
+  "test_command": "make test",
+  "license": "none",
+  "assumptions": ["SQLite is enough for the first two milestones."]
+}

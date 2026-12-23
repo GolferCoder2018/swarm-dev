@@ -12,6 +12,7 @@ Each topic has one owning document. FIDELITY checks merged work against those ma
 | --- | --- | --- |
 | Purpose and limits | [North Star](../README.md#north-star) | Yes |
 | What the product must do | [requirements.md](requirements.md) | Yes |
+| How the system fits together | [architecture.md](architecture.md) | Yes |
 | What the owner approved or deferred | [decisions.md](decisions.md) | Yes |
 | Setup, layout and project rules | [repository-guide.md](repository-guide.md) | Yes |
 | Priorities and status | [roadmap.md](roadmap.md) | No |

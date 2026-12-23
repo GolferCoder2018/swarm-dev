@@ -36,7 +36,7 @@ owns = [
 
 [tracks.architecture]
 strict = true
-owns = ["docs/requirements.md"]
+owns = ["docs/requirements.md", "docs/architecture.md"]
 
 [tracks.api]
 owns = ["src/api/*", "tests/api/*"]

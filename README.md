@@ -50,6 +50,7 @@ docs/
   README.md              Index: which document owns each topic
   repository-guide.md    Setup, layout and project rules
   requirements.md        What the product must do
+  architecture.md        How the system fits together
   roadmap.md             Priorities and current status
   decisions.md           Approvals and gates
   known_gaps.md          Confirmed open problems
@@ -70,6 +71,7 @@ language.
 
 | Path | Contents |
 | --- | --- |
+| [`wizard/`](wizard/README.md) | Creates a new repository from your answers |
 | [`docs/workflow.md`](docs/workflow.md) | Roles, handoffs, gates and the files that carry them |
 | [`docs/lessons.md`](docs/lessons.md) | The problem behind each rule |
 | [`docs/adopting.md`](docs/adopting.md) | How to start a project or add this to one you have |
@@ -78,20 +80,23 @@ language.
 
 ## Quick start
 
-Start a new project:
+Start a new project with the [wizard](wizard/README.md):
 
 ```bash
 git clone https://github.com/GolferCoder2018/swarm-dev.git
-mkdir my-project && cd my-project && git init -b main
-cp -Rn ../swarm-dev/template/. .
-git add -A
-scripts/setup.sh
-scripts/test.sh
+cd swarm-dev
+python3 wizard/new_repo.py ../my-project
 ```
 
-If the scripts ask for a newer Python, set `PYTHON`, for example `PYTHON=python3.12`.
-Then follow the [adoption guide](docs/adopting.md) to fill in your purpose, requirements
-and tracks. It also covers existing projects.
+It asks about your North Star, architecture, tracks, requirements and rollout plan. Then it
+creates a repository with your answers in the right documents and its checks passing. You
+can skip most questions and stop at any time.
+
+**Using an agent?** Open swarm-dev with it and say: *Help me start a new project with the
+wizard.* It will ask you the questions and show you a summary before it creates anything.
+
+If your `python3` is older than 3.11, use a newer one, such as `python3.12`. To add this to
+a project you already have, follow the [adoption guide](docs/adopting.md).
 
 Start each agent with one line:
 

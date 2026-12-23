@@ -1,0 +1,354 @@
+"""The questions the wizard asks, and the rules an answer must meet."""
+
+import re
+import tomllib
+from dataclasses import asdict, dataclass
+from datetime import date
+from fnmatch import fnmatchcase
+from pathlib import Path
+
+RESERVED = {"architecture", "fidelity", "integrator", "recorder", "track", "readme"}
+TEMPLATE_MAP = Path(__file__).resolve().parents[1] / "template/docs/track_ownership.toml"
+
+
+@dataclass(frozen=True)
+class Field:
+    """One value inside a repeated item."""
+
+    id: str
+    ask: str
+    required: bool = False
+    many: bool = False
+
+
+@dataclass(frozen=True)
+class Question:
+    id: str
+    group: str
+    ask: str
+    help: str
+    # text: a string. list: a list of strings. items: a list of objects with these fields.
+    kind: str = "text"
+    required: bool = False
+    fields: tuple[Field, ...] = ()
+    choices: tuple[str, ...] = ()
+    # What waits on this answer. Unanswered questions with a value are recorded as open.
+    needed_for: str = ""
+
+
+QUESTIONS = (
+    Question(
+        "name",
+        "Purpose",
+        "What is the project called?",
+        "The title people will see, such as Recipe Box.",
+        required=True,
+    ),
+    Question(
+        "summary",
+        "Purpose",
+        "In one sentence, what is it and who is it for?",
+        "Example: A shared recipe box for families who cook from the same recipes.",
+        required=True,
+    ),
+    Question(
+        "north_star",
+        "Purpose",
+        "North Star: what should be different for its users because it exists?",
+        "Describe the change for them, not the features. This settles unclear choices later.",
+        required=True,
+    ),
+    Question(
+        "never",
+        "Purpose",
+        "What must it never become, even if that looks useful?",
+        "Example: A social network, or a place that sells people's data.",
+        required=True,
+    ),
+    Question(
+        "architecture_file",
+        "Architecture",
+        "Do you have a written architecture spec? Give the path to a Markdown file.",
+        "The wizard copies it in as docs/architecture.md. Skip this if you don't have one.",
+    ),
+    Question(
+        "architecture",
+        "Architecture",
+        "How does it fit together?",
+        "Name the main parts and how data moves between them. A few sentences is enough.",
+        needed_for="Splitting work between tracks",
+    ),
+    Question(
+        "stack",
+        "Architecture",
+        "Which languages, frameworks and versions will you use?",
+        "Example: Python 3.12 with FastAPI, and TypeScript with React.",
+        needed_for="Setup, tests and CI",
+    ),
+    Question(
+        "services",
+        "Architecture",
+        "Which outside services will it depend on?",
+        "For each one, say what it is for and what should happen when it is down.",
+        kind="list",
+    ),
+    Question(
+        "data",
+        "Architecture",
+        "What data will it store, and is any of it personal or sensitive?",
+        "Say where it lives and how long you keep it, if you know.",
+        needed_for="Storing any user data",
+    ),
+    Question(
+        "rules",
+        "Architecture",
+        "Which rules must every change keep?",
+        "Example: A deleted recipe is never shown again. Include privacy, cost or speed limits.",
+        kind="list",
+    ),
+    Question(
+        "tracks",
+        "Tracks",
+        "Which parts can be built separately?",
+        "Start with two or three, split by module. Each becomes a track that one agent owns.",
+        kind="items",
+        required=True,
+        fields=(
+            Field("name", "Track name, in letters only, such as API", required=True),
+            Field("covers", "What it covers, such as server and data", required=True),
+            Field("paths", "Files it owns, or blank for src/<name>/ and tests/<name>/", many=True),
+        ),
+    ),
+    Question(
+        "requirements",
+        "Requirements",
+        "What must it do?",
+        "Start with the few that matter most. Each needs a check someone can see pass or fail.",
+        kind="items",
+        required=True,
+        fields=(
+            Field("name", "Short name, such as Delete a recipe", required=True),
+            Field("must", "What it must do", required=True),
+            Field("check", "How you would check it: an action and the visible result", True),
+            Field("failure", "What should happen when it can't"),
+        ),
+    ),
+    Question(
+        "milestones",
+        "Rollout",
+        "What are the milestones, in order?",
+        "Make the first one the smallest version someone could use. They become M1, M2, ...",
+        kind="items",
+        required=True,
+        fields=(
+            Field("outcome", "What someone can do when it is reached", required=True),
+            Field("check", "The check that proves it", required=True),
+            Field("track", "The track that leads it, or blank"),
+            Field("depends_on", "Earlier milestones it waits for, such as M1", many=True),
+            Field("target", "Target date as YYYY-MM-DD, or blank"),
+        ),
+    ),
+    Question(
+        "gates",
+        "Rollout",
+        "What needs your approval before it can happen?",
+        "Think of spending, deploying, real user data, and launches.",
+        kind="items",
+        fields=(
+            Field("blocks", "What must wait, such as Open sign-up to the public", required=True),
+            Field("evidence", "What you need to see before you approve it", required=True),
+        ),
+        needed_for="Deploying, spending or using real data",
+    ),
+    Question(
+        "release",
+        "Rollout",
+        "How will you release it, check that it worked, and undo it?",
+        "Rough steps are fine.",
+        needed_for="The first release",
+    ),
+    Question(
+        "run_command",
+        "Working on it",
+        "Which command will run it locally?",
+        "Skip this if you don't know yet.",
+    ),
+    Question(
+        "setup_command",
+        "Working on it",
+        "Which command will install its dependencies?",
+        "It goes into scripts/setup.sh, switched off until there is code.",
+    ),
+    Question(
+        "test_command",
+        "Working on it",
+        "Which command will run its tests?",
+        "It goes into scripts/test.sh, switched off until there is code.",
+        needed_for="Checking project code before a push",
+    ),
+    Question(
+        "security_contact",
+        "Working on it",
+        "How should people report a security problem privately?",
+        "This is published in SECURITY.md, so use an address or link you are happy to share.",
+        needed_for="Making the repository public",
+    ),
+    Question(
+        "license",
+        "Working on it",
+        "Which license should it have?",
+        "MIT lets anyone reuse it. Choose none to decide later.",
+        choices=("none", "MIT"),
+    ),
+    Question(
+        "license_holder",
+        "Working on it",
+        "Whose name goes on the license?",
+        "Only needed for MIT. It is public.",
+    ),
+)
+BY_ID = {question.id: question for question in QUESTIONS}
+
+
+def track_key(name: str) -> str:
+    return name.strip().lower()
+
+
+def track_paths(track: dict) -> list[str]:
+    key = track_key(track["name"])
+    return track.get("paths") or [f"src/{key}/*", f"tests/{key}/*"]
+
+
+def as_json() -> dict:
+    """Describe the questions for an agent."""
+    return {
+        "how_to_answer": (
+            "Write a JSON object that maps question ids to answers. Leave out anything you "
+            "don't know. Add an 'assumptions' list for anything you decided without being told."
+        ),
+        "questions": [
+            {key: value for key, value in asdict(question).items() if value not in ("", ())}
+            for question in QUESTIONS
+        ],
+    }
+
+
+def _template_paths() -> list[str]:
+    """Return the paths the template already gives to its own tracks or shares."""
+    data = tomllib.loads(TEMPLATE_MAP.read_text(encoding="utf-8"))
+    owned = [p for key in ("integrator", "architecture") for p in data["tracks"][key]["owns"]]
+    return owned + data["hotspots"]["paths"] + ["docs/progress/*"]
+
+
+def _overlap(one: str, two: str) -> bool:
+    return fnmatchcase(one, two) or fnmatchcase(two, one)
+
+
+def _shape(question: Question, value: object) -> list[str]:
+    if question.kind == "text":
+        if not isinstance(value, str) or not value.strip():
+            return ["must be text"]
+        if question.choices and value not in question.choices:
+            return [f"must be one of: {', '.join(question.choices)}"]
+        return []
+    if not isinstance(value, list) or not value:
+        return ["must be a list with at least one entry"]
+    if question.kind == "list":
+        good = all(isinstance(entry, str) and entry.strip() for entry in value)
+        return [] if good else ["every entry must be text"]
+    found = []
+    known = {field.id: field for field in question.fields}
+    for number, entry in enumerate(value, 1):
+        if not isinstance(entry, dict):
+            found.append(f"entry {number} must be an object")
+            continue
+        for extra in sorted(entry.keys() - known.keys()):
+            found.append(f"entry {number} has an unknown field: {extra}")
+        for field in question.fields:
+            answer = entry.get(field.id)
+            if answer in (None, "", []):
+                if field.required:
+                    found.append(f"entry {number} needs {field.id}")
+            elif field.many:
+                if not isinstance(answer, list) or not all(isinstance(a, str) for a in answer):
+                    found.append(f"entry {number}: {field.id} must be a list of text")
+            elif not isinstance(answer, str) or not answer.strip():
+                found.append(f"entry {number}: {field.id} must be text")
+    return found
+
+
+def _tracks(tracks: list[dict]) -> list[str]:
+    found, seen, workflow = [], {}, _template_paths()
+    for track in tracks:
+        name, key = track["name"], track_key(track["name"])
+        if not re.fullmatch(r"[a-z]+", key):
+            found.append(f"{name!r} must use letters A to Z only")
+            continue
+        if key in RESERVED:
+            found.append(f"{name!r} is a name the workflow already uses")
+        if key in seen:
+            found.append(f"{name!r} is listed twice")
+        paths = track_paths(track)
+        for path in paths:
+            if path.startswith(("/", "~")) or ".." in path.split("/"):
+                found.append(f"{name}: {path} must be a path inside the project")
+            if taken := [owned for owned in workflow if _overlap(owned, path)]:
+                found.append(f"{name}: {path} includes {taken[0]}, which the workflow manages")
+            for other, others in seen.items():
+                if any(_overlap(path, theirs) for theirs in others):
+                    found.append(f"{name}: {path} overlaps with files owned by {other}")
+        seen[key] = paths
+    return found
+
+
+def _milestones(milestones: list[dict], tracks: set[str] | None) -> list[str]:
+    found = []
+    for number, milestone in enumerate(milestones, 1):
+        lead = milestone.get("track")
+        if lead and tracks is not None and track_key(lead) not in tracks:
+            found.append(f"M{number}: {lead!r} is not one of your tracks")
+        earlier = {f"M{n}" for n in range(1, number)}
+        for needed in milestone.get("depends_on") or []:
+            if needed not in earlier:
+                found.append(f"M{number} can only depend on an earlier milestone, not {needed}")
+        if target := milestone.get("target"):
+            try:
+                valid = date.fromisoformat(target).isoformat() == target
+            except ValueError:
+                valid = False
+            if not valid:
+                found.append(f"M{number}: target must be a real date as YYYY-MM-DD")
+    return found
+
+
+def problems(answers: dict, require_all: bool = True) -> list[tuple[str, str]]:
+    """Return (question id, problem) pairs. An empty list means the answers are usable."""
+    found = []
+    for extra in sorted(answers.keys() - BY_ID.keys() - {"assumptions"}):
+        found.append((extra, "is not a question the wizard asks"))
+    for question in QUESTIONS:
+        if question.id in answers:
+            found += [(question.id, text) for text in _shape(question, answers[question.id])]
+        elif question.required and require_all:
+            found.append((question.id, f"is required: {question.ask}"))
+    if "assumptions" in answers:
+        checked = _shape(Question("assumptions", "", "", "", kind="list"), answers["assumptions"])
+        if answers["assumptions"] != []:
+            found += [("assumptions", text) for text in checked]
+    broken = {question_id for question_id, _ in found}
+    tracks = None
+    if "tracks" in answers and "tracks" not in broken:
+        found += [("tracks", text) for text in _tracks(answers["tracks"])]
+        tracks = {track_key(track["name"]) for track in answers["tracks"]} | {"architecture"}
+    if "milestones" in answers and "milestones" not in broken:
+        texts = _milestones(answers["milestones"], tracks)
+        found += [("milestones", text) for text in texts]
+    if "architecture_file" in answers and "architecture_file" not in broken:
+        spec = Path(answers["architecture_file"]).expanduser()
+        if spec.suffix.lower() not in (".md", ".markdown") or not spec.is_file():
+            found.append(("architecture_file", f"there is no Markdown file at {spec}"))
+    if "architecture_file" in answers and "architecture" in answers:
+        found.append(("architecture", "give either a spec file or a description, not both"))
+    if require_all and answers.get("license") == "MIT" and "license_holder" not in answers:
+        found.append(("license_holder", "is required for the MIT license"))
+    return found

@@ -1,0 +1,253 @@
+"""Create real projects with the wizard, and check that bad answers are refused."""
+
+import contextlib
+import copy
+import io
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "wizard"))
+
+import new_repo
+from questions import problems
+
+EXAMPLE = json.loads((ROOT / "examples/new-repo-answers.json").read_text(encoding="utf-8"))
+MINIMAL = {
+    "name": "Notes",
+    "summary": "Notes for one person.",
+    "north_star": "Nothing worth keeping is lost.",
+    "never": "A team tool.",
+    "tracks": [{"name": "app", "covers": "Everything"}],
+    "requirements": [{"name": "Save", "must": "Save a note.", "check": "Reload and see it."}],
+    "milestones": [{"outcome": "Someone can save a note", "check": "Save one."}],
+}
+# Pages whose placeholders stay on purpose: forms to copy, and naming patterns.
+FORMS = {
+    "docs/tracks/TRACK_TEMPLATE.md",
+    "docs/progress/README.md",
+    "docs/reviews/README.md",
+    "docs/tracks/README.md",
+    "docs/tracks/INTEGRATOR.md",
+    "docs/tracks/RECORDER.md",
+    "docs/workstreams.md",
+    "tests/README.md",
+    "CONTRIBUTING.md",
+    ".github/pull_request_template.md",
+}
+
+
+class WizardTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name).resolve()
+        self.target = self.folder / "project"
+
+    def run_wizard(self, *args, typed=None):
+        """Return the exit code and everything printed. Typed answers mean a person is there."""
+        output = io.StringIO()
+        entries = iter(typed or [])
+
+        def answer(prompt=""):
+            output.write(prompt)
+            try:
+                return next(entries)
+            except StopIteration:
+                raise EOFError from None
+
+        with (
+            contextlib.redirect_stdout(output),
+            contextlib.redirect_stderr(output),
+            mock.patch("builtins.input", answer),
+            mock.patch.object(sys.stdin, "isatty", lambda: typed is not None, create=True),
+        ):
+            code = new_repo.main([str(arg) for arg in args])
+        self.left_over = list(entries)
+        return code, output.getvalue()
+
+    def create(self, answers):
+        path = self.folder / "answers.json"
+        path.write_text(json.dumps(answers), encoding="utf-8")
+        return self.run_wizard(self.target, "--answers", path, "--no-input")
+
+    def read(self, page):
+        return (self.target / page).read_text(encoding="utf-8")
+
+
+class Creating(WizardTest):
+    def assert_no_placeholders(self):
+        for page in self.target.rglob("*.md"):
+            name = page.relative_to(self.target).as_posix()
+            if name not in FORMS:
+                self.assertEqual(re.findall(r"<[A-Za-z][^>\n]*>", self.read(name)), [], name)
+
+    def test_the_example_becomes_a_complete_project(self):
+        code, output = self.create(EXAMPLE)
+        self.assertEqual(code, 0, output)
+        self.assert_no_placeholders()
+        self.assertIn(EXAMPLE["north_star"], self.read("README.md"))
+        self.assertIn(EXAMPLE["architecture"], self.read("docs/architecture.md"))
+        self.assertIn(
+            "| M2 | A family can share one box | WEB | Blocked by M1 | M1 | 2030-03-15 |",
+            self.read("docs/roadmap.md"),
+        )
+        decisions = self.read("docs/decisions.md")
+        self.assertIn("SQLite is enough for the first two milestones. | Proposed |", decisions)
+        self.assertIn("R2: what should happen when it fails?", decisions)
+        self.assertIn("How should people report a security problem privately?", decisions)
+        self.assertIn("# make test", self.read("scripts/test.sh"))
+        self.assertFalse((self.target / "LICENSE").exists())
+
+    def test_the_fewest_answers_still_make_a_working_project(self):
+        code, output = self.create(MINIMAL)
+        self.assertEqual(code, 0, output)
+        self.assert_no_placeholders()
+        tracks = tomllib.loads(self.read("docs/track_ownership.toml"))["tracks"]
+        self.assertEqual(tracks["app"]["owns"], ["src/app/*", "tests/app/*"])
+        self.assertEqual(tracks.keys(), {"integrator", "architecture", "app"})
+        self.assertFalse((self.target / "docs/tracks/API.md").exists())
+        self.assertIn("(decisions.md#open-questions)", self.read("docs/architecture.md"))
+
+    def test_nothing_is_committed_and_the_hook_is_on(self):
+        self.create(MINIMAL)
+
+        def git(*args):
+            return subprocess.run(
+                ["git", *args], cwd=self.target, check=False, capture_output=True, text=True
+            )
+
+        self.assertNotEqual(git("rev-parse", "--verify", "HEAD").returncode, 0)
+        self.assertEqual(git("config", "core.hooksPath").stdout.strip(), ".githooks")
+
+    def test_a_spec_file_becomes_the_architecture_document(self):
+        spec = self.folder / "spec.md"
+        spec.write_text("# My design\n\nOne process, one file.\n", encoding="utf-8")
+        code, output = self.create({**MINIMAL, "architecture_file": str(spec)})
+        self.assertEqual(code, 0, output)
+        self.assertEqual(self.read("docs/architecture.md"), spec.read_text(encoding="utf-8"))
+        self.assertNotIn("How does it fit together?", self.read("docs/decisions.md"))
+
+    def test_text_with_table_and_script_characters_is_safe(self):
+        answers = copy.deepcopy(MINIMAL)
+        answers["name"] = 'Pipes | $(touch hacked) & \\1 "quotes"'
+        answers["milestones"][0]["outcome"] = "Use a | b\nacross lines"
+        answers["test_command"] = "touch hacked\ntouch hacked2"
+        answers |= {"license": "MIT", "license_holder": "A \\1 B"}
+        code, output = self.create(answers)
+        self.assertEqual(code, 0, output)
+        self.assertIn("| M1 | Use a \\| b across lines |", self.read("docs/roadmap.md"))
+        self.assertIn("A \\1 B", self.read("LICENSE"))
+        self.assertEqual(list(self.folder.rglob("hacked*")), [])
+
+
+class Refusing(WizardTest):
+    def test_existing_files_are_never_touched(self):
+        self.target.mkdir()
+        (self.target / "mine.txt").write_text("keep", encoding="utf-8")
+        code, output = self.create(MINIMAL)
+        self.assertEqual(code, 1)
+        self.assertIn("already has files", output)
+        self.assertEqual([p.name for p in self.target.iterdir()], ["mine.txt"])
+
+    def test_a_failed_check_leaves_nothing_behind(self):
+        spec = self.folder / "spec.md"
+        spec.write_text("# Design\n\nSee [more](missing.md).\n", encoding="utf-8")
+        code, output = self.create({**MINIMAL, "architecture_file": str(spec)})
+        self.assertEqual(code, 1)
+        self.assertIn("broken link missing.md", output)
+        self.assertEqual(
+            sorted(path.name for path in self.folder.iterdir()), ["answers.json", "spec.md"]
+        )
+
+    def test_bad_answers_are_explained(self):
+        track = {"name": "api", "covers": "x"}
+        step = {"outcome": "x", "check": "x"}
+        cases = {
+            "unknown question": ({"colour": "red"}, "is not a question"),
+            "wrong type": ({"name": ["x"]}, "must be text"),
+            "empty text": ({"never": "  "}, "must be text"),
+            "bad license": ({"license": "WTF"}, "must be one of"),
+            "missing holder": ({"license": "MIT"}, "required for the MIT license"),
+            "missing field": ({"tracks": [{"name": "api"}]}, "needs covers"),
+            "unknown field": ({"tracks": [{**track, "own": "x"}]}, "unknown field: own"),
+            "track name": ({"tracks": [{**track, "name": "web-app"}]}, "letters A to Z"),
+            "reserved": ({"tracks": [{**track, "name": "Fidelity"}]}, "already uses"),
+            "twice": ({"tracks": [track, {**track, "name": "API"}]}, "listed twice"),
+            "outside": ({"tracks": [{**track, "paths": ["../x/*"]}]}, "inside the project"),
+            "workflow files": ({"tracks": [{**track, "paths": ["scripts/*"]}]}, "manages"),
+            "overlap": (
+                {"tracks": [track, {"name": "web", "covers": "x", "paths": ["src/api/ui/*"]}]},
+                "overlaps with files owned by api",
+            ),
+            "date": ({"milestones": [{**step, "target": "2030-02-30"}]}, "real date"),
+            "vague date": ({"milestones": [{**step, "target": "spring"}]}, "real date"),
+            "later step": ({"milestones": [{**step, "depends_on": ["M2"]}, step]}, "earlier"),
+            "unknown lead": ({"milestones": [{**step, "track": "ios"}]}, "not one of your tracks"),
+            "no spec": ({"architecture_file": "gone.md"}, "no Markdown file"),
+        }
+        self.assertEqual(problems(MINIMAL), [])
+        for name, (change, expected) in cases.items():
+            with self.subTest(name):
+                self.assertIn(expected, str(problems({**MINIMAL, **change})))
+
+    def test_check_reports_everything_missing_and_creates_nothing(self):
+        path = self.folder / "answers.json"
+        path.write_text("{}", encoding="utf-8")
+        code, output = self.run_wizard("--check", "--answers", path)
+        self.assertEqual(code, 1)
+        for needed in MINIMAL:
+            self.assertIn(f"{needed}: is required", output)
+        path.write_text("{oops", encoding="utf-8")
+        self.assertIn("not valid JSON", self.run_wizard("--check", "--answers", path)[1])
+        self.assertEqual([p.name for p in self.folder.iterdir()], ["answers.json"])
+
+
+class Asking(WizardTest):
+    PURPOSE = ("Notes", "Notes for one person.", "Nothing is lost.", "A team tool.")
+    # Spec file, description, technology, services, data and rules are all skipped.
+    SKIP_ARCHITECTURE = ("",) * 6
+    REST = (
+        *("app", "Everything", "", "n"),
+        *("Save", "Save a note.", "Reload and see it.", "", "n"),
+        *("Someone can save", "Save one.", "", "", "", "n"),
+        *("n", "", "", "", "", "", ""),
+    )
+
+    def test_a_person_can_answer_and_create(self):
+        typed = [*self.PURPOSE, *self.SKIP_ARCHITECTURE, *self.REST, "y"]
+        code, output = self.run_wizard(self.target, typed=typed)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(self.left_over, [])
+        self.assertIn("# Notes\n", self.read("README.md"))
+
+    def test_stopping_keeps_answers_and_the_next_run_continues(self):
+        code, output = self.run_wizard(self.target, typed=self.PURPOSE)
+        self.assertEqual(code, 130)
+        self.assertFalse(self.target.exists())
+        typed = [*self.SKIP_ARCHITECTURE, *self.REST, "y"]
+        code, output = self.run_wizard(self.target, typed=typed)
+        self.assertEqual(code, 0, output)
+        self.assertIn("Continuing from", output)
+        self.assertEqual(self.left_over, [])
+
+    def test_a_bad_answer_is_asked_again(self):
+        bad = ("web-app", "Everything", "", "n")
+        typed = ["", *self.PURPOSE, *self.SKIP_ARCHITECTURE, *bad, *self.REST, "n"]
+        code, output = self.run_wizard(self.target, typed=typed)
+        self.assertEqual(code, 0, output)
+        self.assertIn("This one is needed", output)
+        self.assertIn("letters A to Z only", output)
+        self.assertIn("Nothing created", output)
+        self.assertFalse(self.target.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

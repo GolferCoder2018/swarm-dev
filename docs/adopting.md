@@ -4,7 +4,8 @@ You need Git, a GitHub repository and Python 3.11 or later for the checks.
 
 ## Copy it
 
-**New project:** follow the [quick start](../README.md#quick-start).
+**New project:** use the [wizard](../wizard/README.md). It does the copying and most of the
+filling in, so check its work and then go to [Turn it on](#turn-it-on).
 
 **Existing project:** on a new branch, run this from its root with swarm-dev cloned next
 to it.
@@ -43,8 +44,8 @@ ones.
    git add -A && scripts/setup.sh && scripts/test.sh
    ```
 
-2. Merge the setup PR. The ownership check has nothing to enforce until the map is on
-   your main branch.
+2. Merge the setup PR, or make the setup the first commit of a new project. The ownership
+   check has nothing to enforce until the map is on your main branch.
 3. Protect your main branch. Require the `Tests` and `Track ownership` jobs. GitHub may
    need a paid plan for this on private repositories. If yours can't, wait for green CI
    before every merge.

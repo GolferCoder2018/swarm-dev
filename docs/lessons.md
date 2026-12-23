@@ -33,6 +33,15 @@ on one codebase.
 | A safeguard can be removed without anyone noticing. | Tests check that the CI steps and hook are still there. |
 | Known vulnerabilities built up between releases. | Dependabot proposes updates. A scheduled audit catches new problems. |
 
+## Starting a project
+
+| Problem | Rule |
+| --- | --- |
+| Templates stay half filled in. | The wizard fills them from one set of answers, and tests fail if a placeholder is missed. |
+| An unanswered question gets a made-up answer. | It is recorded as an open question, with the work that waits on it. |
+| An agent's guess looks like the owner's decision. | Guesses are recorded as Proposed until the owner approves them. |
+| A rollout date starts to override quality. | A target never overrides an acceptance check or a gate. |
+
 ## Still open
 
 - Each PR now names the requirement it meets, so the human can catch drift before merging.

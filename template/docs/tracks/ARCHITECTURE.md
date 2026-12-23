@@ -5,7 +5,7 @@ checked, before anyone builds it.
 
 ## Scope
 
-- **Owns:** [requirements.md](../requirements.md)
+- **Owns:** [requirements.md](../requirements.md) and [architecture.md](../architecture.md)
 - **Never:** Write code or tests, approve decisions, or assign work.
 
 ## Done
@@ -14,7 +14,7 @@ checked, before anyone builds it.
 
 ## Queue
 
-1. `<slug>` — <behavior to define>
+None yet. INTEGRATOR adds items at each TIK.
 
 ## Done criteria
 

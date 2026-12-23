@@ -43,6 +43,7 @@ Agents share no memory, so anything the next agent needs is a file.
 | `docs/progress/*.md` | What one PR changed and how it was tested | The track that opened the PR |
 | `docs/progress/*-integrator-tik-<n>.md` | One wave's findings, decisions and assignments | RECORDER, then INTEGRATOR |
 | `docs/requirements.md` | What the product must do, and how to check it | ARCHITECTURE |
+| `docs/architecture.md` | How the system fits together | ARCHITECTURE |
 | `docs/repository-guide.md` | Setup, layout and project rules | INTEGRATOR |
 | `docs/roadmap.md` | Priorities and current status | INTEGRATOR, RECORDER for status |
 | `docs/decisions.md` | What the human has approved or deferred | Human, or a track recording a decision |
