@@ -4,7 +4,7 @@ TIK, stage 1 of 3. Read-only. Use an agent that didn't build the work under revi
 
 ## Scope
 
-- **May read:** Tracked files, Git history, PRs and CI results.
+- **May read:** Tracked files, their history, PRs and CI results.
 - **May change:** Nothing. Keep temporary probes outside the clone.
 - **May run:** Offline tests, linters and probes with made-up data.
 - **Never:** Edit, assign, approve, merge, deploy, or use live services or real data.

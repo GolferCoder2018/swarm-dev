@@ -8,7 +8,9 @@ belong in the [repository guide](docs/repository-guide.md).
 1. Read the North Star in the [README](README.md).
 2. Find your track in [docs/tracks](docs/tracks/README.md) and read its brief.
 3. Use the [document index](docs/README.md) to find the requirements for your change.
-4. Check `git status`, and leave changes you didn't make alone.
+4. Read [version control](docs/coordination/version-control.md). It says what "branch", "push", "PR"
+   and "merge" mean in this project.
+5. Look for changes you didn't make, and leave them alone.
 
 ## Refresh your mandate
 
@@ -51,13 +53,17 @@ can't run it, reread this file and your brief.
 
 None. The owner approves each push and each PR.
 
+## Standing permission to deploy to test machines
+
+None. The owner approves each deployment.
+
 ## Never without the owner's explicit approval
 
-Deploy, spend money, use credentials or real user data, change access, or delete data.
+Deploy, except as allowed above, spend money, use credentials or real user data, change access, or delete data.
 COORDINATOR can pass on the owner's approval, but can't give one. An approval covers one
 exact action. A standing permission above covers only what it lists.
 
-Never put secrets or personal data in Git.
+Never put secrets or personal data in version control.
 
 ## Reporting
 

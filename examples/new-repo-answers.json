@@ -3,6 +3,17 @@
   "summary": "A shared recipe box for families who cook from the same recipes.",
   "north_star": "A family should always find the version of a recipe they trust, with the changes they made last time.",
   "never": "A social network, or a place that sells people's data.",
+  "targets": [
+    {
+      "name": "test",
+      "kind": "ssh",
+      "host": "recipe-box-test",
+      "production": "no",
+      "deploy": "scripts/deploy.sh test",
+      "check": "curl -fsS https://test.recipes.example/health"
+    }
+  ],
+  "test_deploys": "allowed",
   "architecture": "A web page talks to one HTTP API. The API owns the rules and is the only part that reads or writes the database.",
   "stack": "Python 3.12 with FastAPI, SQLite, and TypeScript with React.",
   "services": ["Email delivery for invitations. If it is down, show a link the owner can copy."],

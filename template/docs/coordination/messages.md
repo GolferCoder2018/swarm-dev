@@ -76,6 +76,7 @@ Files: <paths>
 Branch, commit and PR: <references, or none>
 Tests: <passed, failed and skipped>
 CI: <result for this exact commit, or not checked>
+Deployed: <target, commit and check result, or no>
 Not checked: <limits>
 Decision needed: <exact question, or none>
 Anything done outside the assignment: <none, or details>

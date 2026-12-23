@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,7 @@ REPO = {
 }
 
 
+@unittest.skipUnless(shutil.which("git"), "Git isn't installed")
 class Publishing(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -39,6 +41,7 @@ class Publishing(unittest.TestCase):
         ownership = self.root / publishing.OWNERSHIP
         text = ownership.read_text(encoding="utf-8").replace(publishing.SAMPLES, "")
         ownership.write_text(text + "\n[tracks.sample]\nowns = []\n", encoding="utf-8")
+        self.on("git", "main", "github")
         publishing.write(self.root, None)
         self.before = self.pages()
         self.git("init", "-q")
@@ -48,6 +51,14 @@ class Publishing(unittest.TestCase):
         patch = mock.patch.object(publishing, "github", self.github)
         patch.start()
         self.addCleanup(patch.stop)
+
+    def on(self, *chosen):
+        """Name the version control system, main line and review service in the settings."""
+        page = self.root / publishing.SETTINGS
+        text = page.read_text(encoding="utf-8")
+        for name, value in zip(("system", "main", "reviews"), chosen, strict=True):
+            text = re.sub(rf'^{name} = ".*"$', f'{name} = "{value}"', text, flags=re.MULTILINE)
+        page.write_text(text, encoding="utf-8")
 
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
@@ -111,6 +122,14 @@ class Publishing(unittest.TestCase):
                 self.refused(reason)
         self.repo = None
         self.refused("can't read sam/notes on GitHub")
+
+    def test_other_systems_always_ask(self):
+        for chosen in (("git", "main", "none"), ("perforce", "//depot/notes", "none")):
+            self.on(*chosen)
+            code, output = self.run_command("allow")
+            self.assertEqual(code, 1, output)
+            self.assertIn("only a GitHub repository can be checked", output)
+            self.assertEqual(publishing.current(self.root), publishing.OFF)
 
     def test_it_needs_a_github_repository(self):
         self.git("remote", "set-url", "origin", "https://gitlab.com/sam/notes.git")

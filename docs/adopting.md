@@ -1,6 +1,10 @@
 # Adopting the template
 
-You need Git, a GitHub repository and Python 3.11 or later for the checks.
+You need a shared repository every agent can reach, and Python 3.11 or later for the checks. The
+steps below use Git and GitHub. For anything else, start with
+[version control](../version-control/README.md).
+
+You also need a machine to deploy to, such as this computer or a VM, once there is something to run.
 
 ## Copy it
 
@@ -33,24 +37,31 @@ ones.
 6. **Ownership map.** Replace the sample `api` and `web` tracks in
    `docs/track_ownership.toml`, their briefs and their rows in `docs/tracks/README.md`.
    Track keys use lowercase letters only.
-7. **Coordination.** Set who may do what in `docs/coordination/settings.toml`. To use an
+7. **Version control.** On GitHub, there is nothing to do. Otherwise copy your system's page from
+   [`version-control/`](../version-control/README.md#use-one) over
+   `docs/coordination/version-control.md`, correct its link to `settings.toml`, and set
+   `[version_control]` in the settings. Remove `.github/` if you don't use GitHub, and `.githooks/`
+   if you don't use Git. For Perforce, rename `.gitignore` to `.p4ignore`.
+8. **Coordination.** Set who may do what in `docs/coordination/settings.toml`. To use an
    assistant as your main contact, follow [its page](../assistants/README.md#use-one).
    To let agents publish without asking each time, run `scripts/publishing.py check` once the
    project is on GitHub, then `allow`.
    To remind agents of their job automatically, copy [the hook](../hooks/refresh.json) to
    `.codex/hooks.json` or `.claude/settings.json`.
-8. **Tests.** Add your linters and tests to `scripts/test.sh`, with network access blocked.
-9. **Security contact,** in `SECURITY.md`, and your own `LICENSE`.
+9. **Machines.** Describe where it runs in `docs/coordination/targets.toml`, then run
+   `scripts/targets.py check`.
+10. **Tests.** Add your linters and tests to `scripts/test.sh`, with network access blocked.
+11. **Security contact,** in `SECURITY.md`, and your own `LICENSE`.
 
 ## Turn it on
 
-1. Stage your files and run the checks. They only see files Git knows about.
+1. Stage your files and run the checks. With Git, they only see files it knows about.
 
    ```bash
    git add -A && scripts/setup.sh && scripts/test.sh
    ```
 
-2. Merge the setup PR, or make the setup the first commit of a new project. The ownership
+2. Merge the setup, or make the setup the first commit of a new project. The ownership
    check has nothing to enforce until the map is on your main branch.
 3. Protect your main branch. Require the `Tests` and `Track ownership` jobs. GitHub may
    need a paid plan for this on private repositories. If yours can't, wait for green CI

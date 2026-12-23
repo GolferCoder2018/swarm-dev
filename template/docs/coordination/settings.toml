@@ -4,6 +4,15 @@
 # Who coordinates. "none" means the owner does. Details go in assistant.md.
 assistant = "none"
 
+[version_control]
+# Where the project's files and history are kept: "git", "perforce" or "other".
+system = "git"
+# The main line. For Git, a branch. For Perforce, a depot path such as "//depot/my-project/main".
+main = "main"
+# What scripts/wave.py asks about merges and CI: "github", or "none" to check them yourself.
+# "none" suits local Git, other Git hosts, Perforce and everything else.
+reviews = "github"
+
 [phases]
 # TIK stages, in order. Each one needs a brief in docs/tracks/.
 tik = ["fidelity", "recorder", "integrator"]
@@ -14,15 +23,19 @@ max_parallel_tok = 3
 # "allowed" = COORDINATOR or the assigned agent may do it without asking each time.
 # "ask"     = the owner approves each one, then the agent does it.
 # "owner"   = the owner does it.
-# Anything not listed is "ask". Every line after open_draft_pr can never be "allowed".
+# Anything not listed is "ask". Every line after deploy_test can never be "allowed".
 start_assigned_work = "allowed"
 # Push its own branches and open draft PRs. Change this with scripts/publishing.py, which also
 # writes the permission in AGENTS.md, where agents' tools look for it.
 open_draft_pr = "ask"
+# Deploy to a target that isn't production. Change this with scripts/targets.py, which also
+# writes the permission in AGENTS.md. The machines are in targets.toml.
+deploy_test = "ask"
 # Take a step in scripts/wave.py although a condition isn't met, such as CI. "owner" turns
 # overrides off.
 override_step = "ask"
 merge = "owner"
+# Deploy to production.
 deploy = "owner"
 spend_money = "ask"
 use_real_data = "ask"

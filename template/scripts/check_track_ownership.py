@@ -7,7 +7,11 @@ PR cannot grant itself files. Uses the standard library only.
 
 Usage:
   python scripts/check_track_ownership.py --base origin/main [--branch api/search]
+  python scripts/check_track_ownership.py --changes changes.txt
   python scripts/check_track_ownership.py --validate
+
+--changes works with any version control system. Each line is A, M or D, a space and a path.
+Use - to read them from a pipe. For Perforce, --changelist reads them from a pending changelist.
 """
 
 import argparse
@@ -123,10 +127,14 @@ def validate(files: list[str], ownership: Ownership) -> Result:
 
 
 def git(*args: str) -> list[str]:
-    output = subprocess.run(
-        ["git", *args], cwd=ROOT, check=True, capture_output=True, text=True
-    ).stdout
-    return [item for item in output.split("\0") if item]
+    result = subprocess.run(["git", *args], cwd=ROOT, check=False, capture_output=True, text=True)
+    if result.returncode:
+        detail = (result.stderr.strip() or "no answer").splitlines()[0]
+        sys.exit(
+            f"ownership: git {args[0]} failed: {detail}\n"
+            "Use --base with your main branch, such as --base main if there is no remote."
+        )
+    return [item for item in result.stdout.split("\0") if item]
 
 
 def base_map(base: str) -> Ownership | None:
@@ -142,23 +150,91 @@ def changed_files(base: str) -> list[tuple[str, str]]:
     return list(zip(items[::2], items[1::2], strict=True))
 
 
+def workflow():
+    """Load the project's version control settings.
+
+    CI runs a copy of this file from the base branch, so checking a Git PR never needs them.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import version_control
+
+    return version_control
+
+
+def listed_changes(text: str) -> list[tuple[str, str]]:
+    """Read lines such as "M src/api/routes.py"."""
+    found = []
+    for line in filter(None, map(str.strip, text.splitlines())):
+        status, _, path = line.partition(" ")
+        if status not in ("A", "M", "D") or not path.strip():
+            sys.exit(f"ownership: each line needs A, M or D, then a path. Found: {line}")
+        path = path.strip()
+        # Another spelling of a path would slip past the patterns in the map.
+        if path.startswith("/") or "\\" in path or {"", ".", ".."} & set(path.split("/")):
+            sys.exit(f"ownership: write the path from the project folder, like src/a.py: {path}")
+        found.append((status, path))
+    if not found:
+        sys.exit("ownership: the list of changes is empty")
+    return found
+
+
+def changelist_changes(number: str) -> list[tuple[str, str]]:
+    """Read the open files in a pending Perforce changelist."""
+    main_line = workflow().settings(ROOT)["main"]
+    result = subprocess.run(
+        ["p4", "opened", "-c", number], cwd=ROOT, check=False, capture_output=True, text=True
+    )
+    files = re.findall(r"^(//.+?)#\d+ - (\S+) ", result.stdout, re.MULTILINE)
+    if not files:
+        sys.exit(f"ownership: no open files in changelist {number}. {result.stderr.strip()}")
+    found = []
+    for path, action in files:
+        if not path.startswith(f"{main_line}/"):
+            sys.exit(f"ownership: {path} isn't under {main_line}")
+        status = {"add": "A", "branch": "A", "move/add": "A", "import": "A"}.get(action, "M")
+        status = "D" if action in ("delete", "move/delete", "purge") else status
+        found.append((status, path.removeprefix(f"{main_line}/")))
+    return found
+
+
+def main_map() -> Ownership | None:
+    """Read the map from the main line, or None if it isn't there yet."""
+    source = workflow().system(ROOT)
+    version, warning = source.latest()
+    if warning:
+        print(f"::warning::{warning}")
+    text = source.read(MAP, version)
+    return load_map(text) if text else None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--branch", help="PR branch, which must start with its track key")
+    parser.add_argument("--changes", help="file that lists the changes, or - for a pipe")
+    parser.add_argument("--changelist", help="pending Perforce changelist to check")
     parser.add_argument("--validate", action="store_true", help="check the map, not a PR")
     args = parser.parse_args(argv)
     if args.validate:
-        result = validate(git("ls-files", "-z"), load_map())
+        result = validate(workflow().system(ROOT).files(), load_map())
         summary = "Ownership map is valid."
     else:
-        ownership = base_map(args.base)
+        elsewhere = args.changes or args.changelist
+        ownership = main_map() if elsewhere else base_map(args.base)
         if ownership is None:
             print(
-                f"::warning::{args.base} has no ownership map yet, so there is nothing to enforce"
+                "::warning::the main line has no ownership map yet, so there is nothing to enforce"
             )
             return 0
-        result = check(changed_files(args.base), ownership, args.branch)
+        if args.changelist:
+            changes = changelist_changes(args.changelist)
+        elif args.changes:
+            piped = args.changes == "-"
+            text = sys.stdin.read() if piped else Path(args.changes).read_text(encoding="utf-8")
+            changes = listed_changes(text)
+        else:
+            changes = changed_files(args.base)
+        result = check(changes, ownership, args.branch)
         summary = f"Ownership check passed for track {result.track}."
     for warning in result.warnings:
         print(f"::warning::{warning}")

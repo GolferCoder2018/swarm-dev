@@ -45,7 +45,7 @@ you updates and decisions:
 flowchart LR
   H["You"] <-- "goals and decisions<br/>updates and questions" --> C["COORDINATOR<br/>DOT, Grok Bot, OpenClaw or you"]
   C <-- "assignments<br/>receipts and reports" --> A["FIDELITY, RECORDER,<br/>INTEGRATOR and tracks"]
-  C -. "checks" .-> G["GitHub and CI"]
+  C -. "checks" .-> G["Version control and CI"]
 ```
 
 Its rules are the same for every [assistant](assistants/README.md), and it can't approve
@@ -71,19 +71,19 @@ docs/
   decisions.md           Approvals and gates
   known_gaps.md          Confirmed open problems
   workstreams.md         How planning and building alternate
-  coordination/          Your contact, settings, messages and handover
+  coordination/          Your contact, settings, version control, machines, messages and handover
   track_ownership.toml   Which track may edit which files
   tracks/                One brief per agent
   progress/              One note per PR
   reviews/               Dated audits
-scripts/                 Setup, tests, link and ownership checks, wave steps, publishing
-                         permission and mandate cards
+scripts/                 Setup, tests, link and ownership checks, wave steps, mandate cards,
+                         and checks for publishing and deploying
 tests/workflow/          Tests that keep these safeguards in place
 .githooks/, .github/     Pre-push check, CI, Dependabot and PR template
 ```
 
-The checks need only Python 3.11 or later, and the wave script also uses GitHub's `gh`
-command. Both work with a project in any language.
+The checks need only Python 3.11 or later, plus your version control tool. With GitHub, the wave
+script also uses its `gh` command. They work with a project in any language.
 
 ## What's in this repository
 
@@ -91,12 +91,23 @@ command. Both work with a project in any language.
 | --- | --- |
 | [`wizard/`](wizard/README.md) | Creates a new repository from your answers |
 | [`assistants/`](assistants/README.md) | What each assistant needs to be your coordinator |
+| [`version-control/`](version-control/README.md) | What the workflow means in GitHub, local Git, Perforce and others |
 | [`hooks/`](hooks/refresh.json) | An optional reminder for Codex and Claude Code |
 | [`docs/workflow.md`](docs/workflow.md) | Roles, handoffs, gates and the files that carry them |
 | [`docs/lessons.md`](docs/lessons.md) | The problem behind each rule |
 | [`docs/adopting.md`](docs/adopting.md) | How to start a project or add this to one you have |
 | [`examples/tik-1.md`](examples/tik-1.md) | A completed planning record for a fictional app |
 | [`template/`](template/) | Files to copy into your repository |
+
+## What you need
+
+1. **A shared repository every agent can reach.** It carries their work and your reviews. GitHub
+   gets the most automatic checks. Git without GitHub and Perforce work too, with more checked by
+   hand. See [version control](version-control/README.md).
+2. **A machine to deploy to,** such as this computer, a VM or a server. Agents can reach a VM over
+   SSH, with a key of their own.
+
+The wizard asks about both and checks them. You can start planning before either exists.
 
 ## Quick start
 
@@ -108,9 +119,9 @@ cd swarm-dev
 python3 wizard/new_repo.py ../my-project
 ```
 
-It asks about your North Star, architecture, tracks, requirements and rollout plan. Then it
-creates a repository with your answers in the right documents and its checks passing. You
-can skip most questions and stop at any time.
+It asks about your North Star, version control, machines, architecture, tracks, requirements and
+rollout plan. Then it creates a project with your answers in the right documents and its checks
+passing. You can skip most questions and stop at any time.
 
 **Using an agent?** Open swarm-dev with it and say: *Help me start a new project with the
 wizard.* It will ask you the questions and show you a summary before it creates anything.
@@ -131,7 +142,7 @@ independent work than one agent can do in sequence. For a small project or a sin
 stream of work, one agent and a to-do list is simpler.
 
 It is a set of documents and checks, not an orchestration tool. It works with
-any agent that can read Markdown and use Git. You start the agents yourself.
+any agent that can read Markdown and use your version control tool. You start the agents yourself.
 
 ## License
 

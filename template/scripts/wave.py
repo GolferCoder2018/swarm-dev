@@ -5,9 +5,9 @@ Each step is allowed only from certain states, and only when its conditions hold
 
 COORDINATOR runs this before each step. See docs/coordination/state.md.
 
-It checks merges and CI on GitHub with the gh command. It can't see an assistant's chats,
-so it records what COORDINATOR reports about agents. It never starts an agent, sends a
-message, merges or changes anything on GitHub.
+It checks merges and CI with the review service named in the settings, such as GitHub. It
+can't see an assistant's chats, so it records what COORDINATOR reports about agents. It never
+starts an agent, sends a message, or merges or changes anything.
 
 Exit codes: 0 done, 1 refused or held, 2 wrong usage.
 """
@@ -27,7 +27,9 @@ except ImportError:
     sys.exit("wave: needs Python 3.11 or later. Try python3.12 scripts/wave.py")
 
 import mandate
-from shared import OWNERSHIP, ROOT, SETTINGS, Refused, command, latest_main, read
+import reviews
+from shared import OWNERSHIP, ROOT, SETTINGS, Refused
+from version_control import settings, system
 
 # The wave's states, and the steps that move between them: step -> (from, to).
 #   IDLE -> TIK -> REVIEW -> TOK -> IDLE
@@ -114,14 +116,15 @@ def closed_until(contact: dict) -> str | None:
     return f"{following[0]:%a %H:%M} {contact['time_zone']}"
 
 
-# What the project and GitHub say
+# What the project and its review service say
 
 
 def from_main(page: str) -> dict:
-    """Read a TOML file from the main branch, so a branch can't loosen its own rules."""
-    text = read(page, latest_main()[0])
+    """Read a TOML file from the main line, so a branch can't loosen its own rules."""
+    source = system()
+    text = source.read(page, source.latest()[0])
     if text is None:
-        raise Refused(f"{page} isn't on the main branch yet. Merge the setup first.")
+        raise Refused(f"{page} isn't on the main line yet. Merge the setup first.")
     return tomllib.loads(text)
 
 
@@ -129,50 +132,17 @@ def current_cards(roles: list[str]) -> dict[str, str]:
     """Return the number of each role's mandate card on main, where it can be read."""
     if not roles:
         return {}
-    try:
-        ref = latest_main(strict=False)[0]
-    except Refused:
-        return {}
-    found = {role: mandate.card(role, ref) for role in roles}
+    source = system()
+    version = source.latest(strict=False)[0]
+    found = {role: mandate.card(role, version, source) for role in roles}
     return {role: card[0] for role, card in found.items() if card}
 
 
-def github(path: str) -> dict:
-    result = command("gh", "api", f"repos/{{owner}}/{{repo}}{path}")
-    if result.returncode:
-        detail = (result.stderr.strip() or "no answer").splitlines()[0]
-        raise Refused(
-            f"can't check GitHub: {detail}",
-            "sign in to gh, or check it another way and add --seen with what you saw",
-        )
-    return json.loads(result.stdout)
-
-
-def main_branch() -> tuple[str, str]:
-    """Return the main branch's name and latest commit."""
-    name = github("")["default_branch"]
-    return name, github(f"/commits/{name}")["sha"]
-
-
-def ci_problem(commit: str) -> str | None:
-    """Return why CI hasn't passed for this exact commit, or None if it has."""
-    checks = github(f"/commits/{commit}/check-runs?per_page=100")
-    status = github(f"/commits/{commit}/status")
-    runs, short = checks["check_runs"], commit[:7]
-    if checks["total_count"] > len(runs):
-        return f"{short} has more checks than this script can read"
-    passed = {run["name"] for run in runs if run["conclusion"] == "success"}
-    for run in runs:
-        if run["status"] != "completed":
-            return f"CI is still running for {short}: {run['name']}"
-        replaced = run["conclusion"] == "cancelled" and run["name"] in passed
-        if run["conclusion"] not in ("success", "neutral", "skipped") and not replaced:
-            return f"CI didn't pass for {short}: {run['name']} ({run['conclusion']})"
-    if status["total_count"] and status["state"] != "success":
-        return f"CI hasn't passed for {short}: {status['state']}"
-    if not passed and not status["total_count"]:
-        return f"no CI result for {short}"
-    return None
+def service() -> reviews.GitHub | reviews.ByHand:
+    """Return the review service named in the settings."""
+    name = settings()["reviews"]
+    require((name in reviews.SERVICES, f"unknown review service in the settings: {name}"))
+    return reviews.SERVICES[name]()
 
 
 # The state record
@@ -223,9 +193,9 @@ def in_state(state: dict, *states: str) -> list[str]:
     return [role for role, agent in state["agents"].items() if agent["state"] in states]
 
 
-def authorize(state: dict, settings: dict, action: str, covers: str) -> None:
+def authorize(state: dict, choices: dict, action: str, covers: str) -> None:
     """Refuse an action the owner hasn't allowed. Uses up a matching approval."""
-    choice = settings["authority"].get(action, "ask")
+    choice = choices["authority"].get(action, "ask")
     if choice == "allowed":
         return
     require((choice != "owner", f"only the owner may do this: {action}"))
@@ -242,11 +212,14 @@ def authorize(state: dict, settings: dict, action: str, covers: str) -> None:
 
 def start_tik(state: dict, args: argparse.Namespace) -> str:
     if args.seen:
-        require((args.main, "add --main with the commit you checked"))
-        commit, problem = args.main, None
+        # Without a review service, the main line itself says which version is newest.
+        by_hand = settings()["reviews"] == "none"
+        commit = args.main or (system().latest()[0] if by_hand else None)
+        require((commit, "add --main with the version you checked"))
+        problem = None
     else:
-        commit = main_branch()[1]
-        problem = ci_problem(commit)
+        commit = service().main()
+        problem = service().ci_problem(commit)
     require(
         (
             commit != state["reviewed"] or args.reason,
@@ -271,13 +244,13 @@ def tik_ready(state: dict, args: argparse.Namespace) -> str:
     last = list(agents)[-1]
     require((agents[last]["outcome"] in DELIVERED, f"{last} didn't deliver a plan"))
     if not args.seen:
-        pr = github(f"/pulls/{args.pr}")
+        found = service().review(args.pr)
         branch = f"{from_main(OWNERSHIP)['planner']}/tik-{state['wave']}"
-        problem = ci_problem(pr["head"]["sha"])
+        problem = service().ci_problem(found["version"])
         require(
-            (pr["head"]["ref"] == branch, f"PR {args.pr} isn't from {branch}"),
-            (pr["base"]["ref"] == main_branch()[0], f"PR {args.pr} isn't for the main branch"),
-            (pr["merged"] or pr["state"] == "open", f"PR {args.pr} is closed"),
+            (found["task"] == branch, f"PR {args.pr} isn't from {branch}"),
+            (found["for_main"], f"PR {args.pr} isn't for the main branch"),
+            (found["state"] in ("merged", "open"), f"PR {args.pr} is closed"),
         )
         allow(state, args, (not problem, problem))
     state["tik_pr"] = args.pr
@@ -299,8 +272,8 @@ def start_tok(state: dict, args: argparse.Namespace) -> str:
         (len(set(args.tracks)) == len(args.tracks), "a track is listed twice"),
     )
     if not args.seen:
-        merged = github(f"/pulls/{state['tik_pr']}")["merged"]
-        problem = ci_problem(main_branch()[1])
+        merged = service().review(str(state["tik_pr"]))["state"] == "merged"
+        problem = service().ci_problem(service().main())
         allow(
             state,
             args,
@@ -328,7 +301,7 @@ def close(state: dict, args: argparse.Namespace) -> str:
 def start(state: dict, args: argparse.Namespace) -> str:
     role, agents, phase = args.role, state["agents"], state["phase"]
     require((phase in ("TIK", "TOK"), f"no agent can start in {phase}"))
-    settings = from_main(SETTINGS)
+    choices = from_main(SETTINGS)
     unverified = in_state(state, "unverified")
     require((not unverified, f"check these agents first: {', '.join(unverified)}"))
     if phase == "TIK":
@@ -336,10 +309,10 @@ def start(state: dict, args: argparse.Namespace) -> str:
         before = [r for r in order[: order.index(role)] if agents[r]["state"] != "ended"]
         require((not before, f"these stages come first: {', '.join(before)}"))
     else:
-        limit, busy = settings["phases"]["max_parallel_tok"], in_state(state, *ACTIVE)
+        limit, busy = choices["phases"]["max_parallel_tok"], in_state(state, *ACTIVE)
         full = f"all {limit} slots are in use: {', '.join(busy)}"
         allow(state, args, (len(busy) < limit, full))
-    authorize(state, settings, "start_assigned_work", f"{phase}-{state['wave']} {role}")
+    authorize(state, choices, "start_assigned_work", f"{phase}-{state['wave']} {role}")
     agents[role]["since"] = now()
     return f"Start {role} now. When you see it running, confirm it with its run ID."
 
@@ -529,14 +502,14 @@ def show(state: dict) -> str:
         for approval in state["approvals"]
         if approval["state"] == "open"
     ]
-    settings = tomllib.loads((ROOT / SETTINGS).read_text(encoding="utf-8"))
+    local = tomllib.loads((ROOT / SETTINGS).read_text(encoding="utf-8"))
     if held := [message for message in state["messages"] if message["state"] == "held"]:
-        until = closed_until(settings["contact"])
+        until = closed_until(local["contact"])
         when = f"until {until}" if until else "ready. Run summary to send them as one."
         lines.append(f"Held:        {len(held)} for the owner, {when}")
         lines += [f"  {message['kind']}: {message['about']}" for message in held]
     cards = current_cards(in_state(state, "running"))
-    lines += [f"Warning:     {warning}" for warning in warnings(state, settings["checks"], cards)]
+    lines += [f"Warning:     {warning}" for warning in warnings(state, local["checks"], cards)]
     return "\n".join([*lines, f"Next:        {next_step(state)}"])
 
 
@@ -564,7 +537,7 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
         return {"required": True, "help": about}
 
     role = ("role", {"help": "the stage or track key, such as fidelity or api"})
-    seen = ("--seen", {"help": "what you saw, if you checked GitHub without this script"})
+    seen = ("--seen", {"help": "what you saw, if you checked merges and CI yourself"})
     reason = ("--reason", {"help": "why"})
     override = ("--override", {"help": "why, once the owner has approved override_step"})
     action = ("action", {"help": "a name from [authority] in the settings"})
@@ -581,7 +554,7 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
         reason,
         seen,
         override,
-        ("--main", {"help": "the main commit, when using --seen"}),
+        ("--main", {"help": "the main version you checked, when using --seen"}),
     )
     add("start", start, "check that an agent may start, just before you start it", role, override)
     add(
@@ -608,7 +581,7 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
         ("--result", need("the PR, commit, report or reason")),
     )
     add("retry", retry, "queue an agent again", role, ("--reason", need("why")))
-    pr = ("--pr", {**need("the TIK PR's number"), "type": int})
+    pr = ("--pr", need("the TIK PR's number, or your system's name for the review"))
     add("tik-ready", tik_ready, "record a TIK PR that is ready for the owner", pr, seen, override)
     add("reopen", reopen, "go back to TIK, so the plan can change", ("--reason", need("why")))
     tracks = ("tracks", {"nargs": "+", "help": "assigned tracks, in priority order"})

@@ -4,7 +4,7 @@
   python scripts/mandate.py api
 
 Agents run this when they start, when their chat has been condensed or resumed, and before
-they publish. It reads the main branch, so a branch can't change its own mandate. The card's
+they publish. It reads the main line, so an agent can't change its own mandate. The card's
 number changes when the mandate or AGENTS.md changes, so an old card is easy to spot.
 
 Without a name, it works out the track from the branch or the clone folder.
@@ -23,19 +23,15 @@ if sys.version_info < (3, 11):  # noqa: UP036 - explains the problem on an older
 
 import tomllib
 
-from shared import OWNERSHIP, ROOT, SETTINGS, Refused, command, latest_main, read, section
+from shared import OWNERSHIP, ROOT, SETTINGS, Refused, section
+from version_control import Folder, system
 
 UNKNOWN = "Can't tell which track this is. Run scripts/mandate.py with your track or role."
 
 
-def wave_record(planner: str, ref: str | None, root: Path) -> tuple[int, str]:
+def wave_record(planner: str, version: str | None, source: Folder) -> tuple[int, str]:
     """Return the number and text of the newest wave record, or 0 and nothing."""
-    folder = "docs/progress"
-    if ref is None:
-        names = [p.relative_to(root).as_posix() for p in (root / folder).rglob("*.md")]
-    else:
-        names = command("git", "ls-tree", "-r", "--name-only", ref, folder, root=root)
-        names = names.stdout.splitlines()
+    names = source.names("docs/progress", version)
     waves = [
         (int(found[1]), name)
         for name in names
@@ -44,7 +40,7 @@ def wave_record(planner: str, ref: str | None, root: Path) -> tuple[int, str]:
     if not waves:
         return 0, ""
     number, name = max(waves)
-    return number, read(name, ref, root) or ""
+    return number, source.read(name, version) or ""
 
 
 def assignment(record: str, role: str) -> list[str]:
@@ -61,12 +57,14 @@ def assignment(record: str, role: str) -> list[str]:
     return []
 
 
-def card(role: str, ref: str | None, root: Path = ROOT) -> tuple[str, str] | None:
+def card(role: str, version: str | None, source: Folder) -> tuple[str, str] | None:
     """Return the card's number and text, or None if the role has no brief."""
     if not re.fullmatch(r"[a-z]+", role):
         return None
-    brief = read(f"docs/tracks/{role.upper()}.md", ref, root)
-    rules, settings, ownership = (read(p, ref, root) for p in ("AGENTS.md", SETTINGS, OWNERSHIP))
+    brief = source.read(f"docs/tracks/{role.upper()}.md", version)
+    rules, settings, ownership = (
+        source.read(page, version) for page in ("AGENTS.md", SETTINGS, OWNERSHIP)
+    )
     if brief is None or None in (rules, settings, ownership):
         return None
     authority = tomllib.loads(settings)["authority"]
@@ -87,10 +85,10 @@ def card(role: str, ref: str | None, root: Path = ROOT) -> tuple[str, str] | Non
     if track:
         parts.append(("Files you may edit", "\n".join(f"- {path}" for path in track["owns"])))
     if track and role != planner:
-        number, record = wave_record(planner, ref, root)
+        number, record = wave_record(planner, version, source)
         lines = assignment(record, role) or ["None. Report that you are idle, and stop."]
-        source = f"Assignment from TIK-{number}" if number else "Assignment"
-        parts.append((source, "\n".join(lines)))
+        title = f"Assignment from TIK-{number}" if number else "Assignment"
+        parts.append((title, "\n".join(lines)))
     else:
         parts.append(("Assignment", "Your brief, for the wave in your start message."))
     parts += [
@@ -111,13 +109,13 @@ def card(role: str, ref: str | None, root: Path = ROOT) -> tuple[str, str] | Non
     return number, text
 
 
-def guess(root: Path) -> str | None:
+def guess(root: Path, source: Folder) -> str | None:
     """Work out the track from the branch, then the folder. Never guess between two roles."""
     ownership = tomllib.loads((root / OWNERSHIP).read_text(encoding="utf-8"))
     tracks = ownership["tracks"].keys() - {ownership["planner"]}
-    branch = command("git", "branch", "--show-current", root=root).stdout.strip()
-    if "/" in branch:
-        name = branch.partition("/")[0]
+    task = source.task()
+    if "/" in task:
+        name = task.partition("/")[0]
     else:
         name = root.name.rpartition("-")[2]
     return name if name in tracks else None
@@ -132,16 +130,14 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     args = parser.parse_args(argv)
     failed = 0 if args.hook else 1
     try:
-        role = args.role.lower() if args.role else guess(root)
+        source = system(root)
+        role = args.role.lower() if args.role else guess(root, source)
         if not role:
             print(UNKNOWN)
             return failed
-        try:
-            ref, warning = latest_main(root, strict=False)
-        except Refused as error:
-            ref, warning = None, f"Read from this folder, because {error}"
-        found = card(role, ref, root)
-    except (OSError, KeyError, tomllib.TOMLDecodeError) as error:
+        version, warning = source.latest(strict=False)
+        found = card(role, version, source)
+    except (OSError, KeyError, Refused, tomllib.TOMLDecodeError) as error:
         print(f"Can't build the mandate card: {error}. Reread AGENTS.md and your brief.")
         return failed
     if not found:

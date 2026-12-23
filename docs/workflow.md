@@ -45,24 +45,28 @@ messages both ways. The role has a small fixed core and parts you can swap:
 | Six core rules: one phase at a time, verify, never widen an approval, never work around a refusal, keep state outside memory, do each step once | Fixed. Changing one needs the human. |
 | Authority, contact hours and time zone, checks, parallel limit, stages, reports | Yours, in `docs/coordination/settings.toml` |
 | How one assistant starts agents, wakes up and remembers | Swap `docs/coordination/assistant.md`. See [assistants](../assistants/README.md). |
+| What branch, push, PR and merge mean | Swap `docs/coordination/version-control.md`. See [version control](../version-control/README.md). |
 | Message templates and the state record | Yours to extend |
 
 A small state machine, `scripts/wave.py`, refuses a step that comes too early: IDLE, TIK,
-REVIEW, TOK and back to IDLE. It checks merges and CI on GitHub itself. The human can approve
-an exception, which is logged. See the
+REVIEW, TOK and back to IDLE. On GitHub, it checks merges and CI itself. Elsewhere the coordinator
+checks and records what it saw. The human can approve an exception, which is logged. See the
 [full list of steps](../template/docs/coordination/state.md#the-state-machine).
 
-Two scripts deal with the most common stalls:
+Three scripts deal with the most common stalls:
 
 - `scripts/publishing.py` checks that a project is ready, then writes the human's standing
   permission to push track branches and open draft PRs. It goes in `AGENTS.md`, because agents'
   tools may not accept it from the coordinator or from another file.
+- `scripts/targets.py` checks the machines in `docs/coordination/targets.toml`, and can write the
+  same kind of permission for test machines. Production always needs the human.
 - `scripts/mandate.py` prints a numbered card with an agent's job, files, limits and assignment.
   Agents read it at the start, after their chat is condensed and before they publish. The state
   machine warns when a card is missing, old or overdue.
 
 A test checks the settings. Merging, deploying, spending, using real data, changing access
-and deleting data can never be set to run without the human.
+and deleting data can never be set to run without the human. The one exception is deploying to a
+test machine, which the human can allow.
 
 ## Handoffs live in the repository
 

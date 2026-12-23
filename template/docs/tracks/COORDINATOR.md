@@ -18,8 +18,8 @@ that it did, and carries decisions between the owner and the agents.
 These hold whichever assistant has the job. Everything else can be changed.
 
 1. **One coordinator and one phase at a time.** Hand over before a second one acts.
-2. **Verify, don't assume.** Check the agent's actual state, Git and CI. A message sent, a
-   promise, silence or an open PR doesn't prove that work started or finished.
+2. **Verify, don't assume.** Check the agent's actual state, version control and CI. A message
+   sent, a promise, silence or an open PR doesn't prove that work started or finished.
 3. **Never widen an approval.** It covers the exact action the owner approved, once.
    Silence is not approval. Pass on the owner's words, not your summary of them.
 4. **Never work around a refusal.** If a tool, script or agent refuses, ask the owner for the
@@ -53,8 +53,8 @@ Pass each stage's original report to the next one, not a summary of it. Use the
 - Record the card number from each start receipt with `confirm --card`.
 - When `status` says a mandate has changed or is due, send a
   [refresh](../coordination/messages.md#refresh-a-mandate) and record the answer with `refresh`.
-- Before each TIK, run `scripts/publishing.py check`. If the permission no longer fits the
-  repository, stop publishing and tell the owner.
+- Before each TIK, run `scripts/publishing.py check` and `scripts/targets.py check`. If a
+  permission no longer fits, stop using it and tell the owner.
 
 A refresh reminds an agent. It doesn't prove the agent complies, so still check its files and PR.
 
@@ -64,10 +64,11 @@ A refresh reminds an agent. It doesn't prove the agent complies, so still check 
 | --- | --- |
 | An agent is silent | Read its latest state. Don't start the same work again until you know the first try ended. |
 | A stage ends without a report | Record why, then start the next stage. |
-| Reports disagree with Git or CI | Trust Git and CI for that exact commit. Record the difference. |
+| Reports disagree with version control or CI | Trust those, for that exact version. Record the difference. |
 | Two tracks need one file | Stop the affected work. Let the rest finish. INTEGRATOR settles it once TOK closes. |
 | Main moves during TIK | Keep the commit under review. The new merge waits for the next TIK. |
 | The owner changes priorities | Record it. Let running work finish or stop it if asked, then start a TIK. |
+| A deployment fails its check | Have the same agent undo it. Start no other deployment there until the check passes. |
 | Nothing can move | Tell the owner what is blocked, why, and what would unblock it. |
 | You can't reach an agent or computer | Mark its state unverified. Don't guess, and don't start work that depends on it. |
 

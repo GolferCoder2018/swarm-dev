@@ -11,6 +11,8 @@ from zoneinfo import available_timezones
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "template/scripts"))
 import publishing
+import targets as machines
+import version_control
 
 RESERVED = {"architecture", "fidelity", "integrator", "recorder", "track", "readme"}
 TEMPLATE_MAP = Path(__file__).resolve().parents[1] / "template/docs/track_ownership.toml"
@@ -23,6 +25,13 @@ ZONES = {
     "central": "America/Chicago",
     "eastern": "America/New_York",
     "utc": "UTC",
+}
+# Each choice sets the system and the review service, and has a page in version-control/.
+SYSTEMS = {
+    "github": ("git", "github"),
+    "git": ("git", "none"),
+    "perforce": ("perforce", "none"),
+    "other": ("other", "none"),
 }
 # Questions that only make sense after another answer.
 AFTER_HOURS = ("time_zone", "contact_days", "urgent_messages")
@@ -84,6 +93,45 @@ QUESTIONS = (
         "What must it never become, even if that looks useful?",
         "Example: A social network, or a place that sells people's data.",
         required=True,
+    ),
+    Question(
+        "version_control",
+        "Where it lives",
+        "What will keep track of changes to the project?",
+        "github, git (this computer or another host), perforce, or other. If skipped, github.",
+        choices=tuple(SYSTEMS),
+    ),
+    Question(
+        "depot_path",
+        "Where it lives",
+        "Where is its main line in Perforce?",
+        "Such as //depot/my-project/main.",
+    ),
+    Question(
+        "github_repo",
+        "Where it lives",
+        "Which GitHub repository will hold this project?",
+        "Such as my-name/my-project. Every agent needs access to it. Skip this if it doesn't "
+        "exist yet.",
+        needed_for="Sharing work between agents, CI and the wave script",
+    ),
+    Question(
+        "targets",
+        "Where it lives",
+        "Which machines will it run on?",
+        "This computer, a VM, a server or a hosting service. Start with one for testing. "
+        "Never enter passwords, keys or IP addresses.",
+        kind="items",
+        fields=(
+            Field("name", "Short name, such as test or live", required=True),
+            Field("kind", "local (this computer), ssh (a VM or server) or other", required=True),
+            Field("host", "If ssh, its name in ~/.ssh/config"),
+            Field("production", "Do real users or real data depend on it? yes or no", True),
+            Field("deploy", "Command that deploys to it, if you know it"),
+            Field("check", "Command that shows it is working, if you know it"),
+            Field("undo", "Command that brings back the last version, if you know it"),
+        ),
+        needed_for="Deploying, and checking the running project",
     ),
     Question(
         "architecture_file",
@@ -214,12 +262,6 @@ QUESTIONS = (
         choices=("mon", "tue", "wed", "thu", "fri", "sat", "sun"),
     ),
     Question(
-        "github_repo",
-        "Coordination",
-        "Which GitHub repository will hold this project?",
-        "Such as my-name/my-project. It must already exist. Skip this if it doesn't yet.",
-    ),
-    Question(
         "draft_prs",
         "Coordination",
         "May agents push their own branches and open draft PRs without asking each time?",
@@ -234,6 +276,14 @@ QUESTIONS = (
         "If that repository is public, may agents still push without asking?",
         "Everyone can read what they push. If skipped, no.",
         choices=("no", "yes"),
+        owner_only=True,
+    ),
+    Question(
+        "test_deploys",
+        "Coordination",
+        "May agents deploy to your test machines without asking each time?",
+        "Choose allowed or ask. Production always needs you. If skipped, they ask.",
+        choices=("ask", "allowed"),
         owner_only=True,
     ),
     Question(
@@ -373,9 +423,32 @@ def applies(question: Question, answers: dict) -> bool:
         return "architecture_file" not in answers
     if question.id == "license_holder":
         return answers.get("license") == "MIT"
+    if question.id == "github_repo":
+        return version_control_of(answers) == "github"
+    if question.id == "depot_path":
+        return version_control_of(answers) == "perforce"
     if question.id == "public_pushes":
         return "github_repo" in answers and answers.get("draft_prs") == "allowed"
+    if question.id == "test_deploys":
+        return any(not target["production"] for target in deploy_targets(answers).values())
     return question.id not in AFTER_HOURS or "contact_hours" in answers
+
+
+def version_control_of(answers: dict) -> str:
+    return answers.get("version_control", "github")
+
+
+def deploy_targets(answers: dict) -> dict[str, dict]:
+    """Return the machines in the form that targets.toml uses."""
+    yes = {"yes": True, "no": False}
+    return {
+        entry["name"].strip().lower(): {
+            **{key: value.strip() for key, value in entry.items() if key != "name"},
+            "kind": entry["kind"].strip().lower(),
+            "production": yes.get(entry["production"].strip().lower()),
+        }
+        for entry in answers.get("targets", [])
+    }
 
 
 def as_json() -> dict:
@@ -521,6 +594,29 @@ def problems(answers: dict, require_all: bool = True) -> list[tuple[str, str]]:
     for name in AFTER_HOURS:
         if name in answers and "contact_hours" not in answers:
             found.append((name, "needs contact_hours"))
+    if "targets" in answers and "targets" not in broken:
+        entries = deploy_targets(answers)
+        found += [("targets", text) for text in machines.problems(entries)]
+        if len(entries) != len(answers["targets"]):
+            found.append(("targets", "two machines have the same name"))
+        if "test_deploys" in answers and all(t["production"] for t in entries.values()):
+            found.append(("test_deploys", "needs a machine that isn't production"))
+    elif "test_deploys" in answers and "targets" not in answers:
+        found.append(("test_deploys", "needs a machine in targets"))
+    if "version_control" not in broken:
+        chosen = version_control_of(answers)
+        if "github_repo" in answers and chosen != "github":
+            found.append(("github_repo", "is only for version_control github"))
+        if "depot_path" in answers and chosen != "perforce":
+            found.append(("depot_path", "is only for version_control perforce"))
+        if chosen == "perforce" and "depot_path" not in broken:
+            if path := answers.get("depot_path"):
+                texts = version_control.problems(
+                    {"system": "perforce", "main": path, "reviews": "none"}, {"none"}
+                )
+                found += [("depot_path", text) for text in texts]
+            elif require_all:
+                found.append(("depot_path", "is required with version_control perforce"))
     repo = None if "github_repo" in broken else answers.get("github_repo")
     if repo and not publishing.repository_name(repo):
         found.append(("github_repo", "must look like owner/name, on github.com"))

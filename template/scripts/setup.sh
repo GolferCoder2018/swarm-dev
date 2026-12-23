@@ -10,8 +10,12 @@ if ! "$PYTHON" -c 'import tomllib' 2>/dev/null; then
   exit 1
 fi
 
-git config core.hooksPath .githooks
-echo "setup: pre-push check is on. It runs scripts/test.sh."
+if [ -d .githooks ]; then
+  git config core.hooksPath .githooks
+  echo "setup: pre-push check is on. It runs scripts/test.sh."
+else
+  echo "setup: run scripts/test.sh yourself before you share work."
+fi
 
 # Add your project's setup here, such as installing locked dependencies.
 

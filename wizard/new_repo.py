@@ -7,7 +7,7 @@ Agents:   python3 wizard/new_repo.py --questions
           python3 wizard/new_repo.py ../my-project --answers answers.json --no-input
 
 The wizard never commits, pushes or creates a GitHub repository. If you name one, it asks GitHub
-about it with the gh command, and sends nothing else.
+about it with the gh command. If you name an SSH machine, it tests that it can sign in.
 Exit codes: 0 done, 1 something needs fixing, 2 wrong usage, 130 stopped by the user.
 """
 
@@ -22,7 +22,7 @@ if sys.version_info < (3, 11):  # noqa: UP036 - explains the problem on an older
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from generate import WizardError, create, ready_to_publish
-from questions import QUESTIONS, Question, applies, as_json, problems
+from questions import QUESTIONS, Question, applies, as_json, problems, version_control_of
 
 
 def load(path: Path) -> dict:
@@ -98,7 +98,9 @@ def interview(answers: dict, path: Path) -> None:
             group = question.group
             print(f"\n== {group} ==")
         needed = Question(**{**question.__dict__, "required": True})
-        current = needed if question.id in ("license_holder", "time_zone") else question
+        current = (
+            needed if question.id in ("license_holder", "time_zone", "depot_path") else question
+        )
         while True:
             answer = ask(current)
             if answer is None:
@@ -121,7 +123,9 @@ def summary(answers: dict, target: Path) -> str:
         f"  Requirements: {len(answers['requirements'])}",
         f"  Milestones: {len(answers['milestones'])}",
     ]
-    skipped = [q.id for q in QUESTIONS if q.needed_for and q.id not in answers]
+    skipped = [
+        q.id for q in QUESTIONS if q.needed_for and q.id not in answers and applies(q, answers)
+    ]
     if "architecture_file" in answers:
         skipped = [name for name in skipped if name not in ("architecture", "data")]
     if skipped:
@@ -129,7 +133,9 @@ def summary(answers: dict, target: Path) -> str:
     return "\n".join(lines)
 
 
-def finish(answers: dict, target: Path, path: Path, allowed: bool, notes: list[str]) -> str:
+def finish(
+    answers: dict, target: Path, path: Path, publish: bool, deploy: bool, notes: list[str]
+) -> str:
     steps = [
         "Read README.md, docs/roadmap.md and docs/decisions.md, and correct anything wrong.",
         "Settle the open questions in docs/decisions.md that block your first milestone.",
@@ -138,18 +144,33 @@ def finish(answers: dict, target: Path, path: Path, allowed: bool, notes: list[s
         steps.append("Approve or change the assumptions listed there as Proposed.")
     if name := answers.get("coordinator"):
         steps.append(f"Check docs/coordination/, and run the trial in assistant.md with {name}.")
-    if allowed:
-        steps.append(
-            "Read 'Standing permission to publish' in AGENTS.md. It speaks for you, so run "
-            "scripts/publishing.py ask if you don't want it."
-        )
+    for given, title, script in (
+        (publish, "Standing permission to publish", "publishing"),
+        (deploy, "Standing permission to deploy to test machines", "targets"),
+    ):
+        if given:
+            steps.append(
+                f"Read {title!r} in AGENTS.md. It speaks for you, so run scripts/{script}.py ask "
+                "if you don't want it."
+            )
+    if version_control_of(answers) == "github":
+        steps += [
+            "Commit the files, and push them to a GitHub repository when you are ready.",
+            "Protect the main branch, and require the Tests and Track ownership checks.",
+        ]
+    else:
+        steps.append("Follow docs/coordination/version-control.md to store and protect the files.")
     steps += [
-        "Commit the files, and push them to a GitHub repository when you are ready.",
-        "Protect the main branch, and require the Tests and Track ownership checks.",
         "Create the state record with scripts/wave.py init, then start tik-1.",
     ]
-    if answers.get("draft_prs") == "allowed" and not allowed:
+    wanted = answers.get("draft_prs") == "allowed" and version_control_of(answers) == "github"
+    if wanted and not publish:
         steps.append("Once GitHub is ready, run scripts/publishing.py check, then allow.")
+    if "targets" not in answers:
+        steps.append("Describe the machine it will run on in docs/coordination/targets.toml.")
+    elif not deploy:
+        then = ", then allow" if answers.get("test_deploys") == "allowed" else ""
+        steps.append(f"Once you can deploy, run scripts/targets.py check{then}.")
     told = "".join(f"  {note}\n" for note in notes)
     numbered = "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
     return (
@@ -198,14 +219,14 @@ def main(argv: list[str] | None = None) -> int:
             if input("\nCreate it? [Y/n] ").strip().lower().startswith("n"):
                 print(f"Nothing created. Edit {path} and run this again to continue.")
                 return 0
-        allowed, notes = create(args.target, answers)
+        publish, deploy, notes = create(args.target, answers)
     except WizardError as error:
         print(f"wizard: {error}", file=sys.stderr)
         return 1
     except (KeyboardInterrupt, EOFError):
         print("\nStopped. Nothing was created. Run the same command to continue.")
         return 130
-    print(finish(answers, args.target, path, allowed, notes))
+    print(finish(answers, args.target, path, publish, deploy, notes))
     return 0
 
 

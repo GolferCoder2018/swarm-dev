@@ -11,6 +11,7 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from types import MappingProxyType
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +20,16 @@ sys.path.insert(0, str(ROOT / "wizard"))
 import new_repo
 import publishing
 from generate import assistant_page
-from questions import BY_ID, QUESTIONS, contact_hours, problems, time_zone
+from questions import (
+    BY_ID,
+    QUESTIONS,
+    SYSTEMS,
+    contact_hours,
+    deploy_targets,
+    machines,
+    problems,
+    time_zone,
+)
 
 EXAMPLE = json.loads((ROOT / "examples/new-repo-answers.json").read_text(encoding="utf-8"))
 MINIMAL = {
@@ -41,6 +51,7 @@ FORMS = {
     "docs/coordination/assistant.md",
     "docs/coordination/messages.md",
     "docs/coordination/state.md",
+    "docs/coordination/version-control.md",
     "docs/tracks/INTEGRATOR.md",
     "docs/tracks/RECORDER.md",
     "docs/workstreams.md",
@@ -56,6 +67,10 @@ class WizardTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name).resolve()
         self.target = self.folder / "project"
+        # No test contacts a machine.
+        patch = mock.patch.object(machines, "can_sign_in", lambda host: "no such machine")
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def run_wizard(self, *args, typed=None):
         """Return the exit code and everything printed. Typed answers mean a person is there."""
@@ -137,6 +152,13 @@ class Creating(WizardTest):
         self.assertIn("no GitHub repository was named", output)
         self.assertIn("run scripts/publishing.py check, then allow", output)
         self.assertEqual(settings["authority"]["merge"], "owner")
+        targets = tomllib.loads(self.read("docs/coordination/targets.toml"))["targets"]
+        self.assertEqual(targets["test"]["host"], "recipe-box-test")
+        self.assertIs(targets["test"]["production"], False)
+        # Its deploy script and machine don't exist yet, so agents still ask.
+        self.assertEqual(settings["authority"]["deploy_test"], "ask")
+        self.assertIn("scripts/deploy.sh doesn't exist", output)
+        self.assertIn("run scripts/targets.py check, then allow", output)
         self.assertEqual(settings["checks"]["refresh_mandate_after_minutes"], 90)
         self.assertIn("scripts/mandate.py", self.read(".codex/hooks.json"))
         self.assertFalse((self.target / ".claude").exists())
@@ -257,9 +279,143 @@ class StandingPermission(WizardTest):
 
     def test_agents_can_see_that_only_the_owner_may_answer(self):
         questions = {q["id"]: q for q in new_repo.as_json()["questions"]}
-        for name in ("draft_prs", "public_pushes"):
+        for name in ("draft_prs", "public_pushes", "test_deploys"):
             self.assertTrue(questions[name]["owner_only"])
         self.assertNotIn("owner_only", questions["name"])
+
+
+class Machines(WizardTest):
+    LOCAL = MappingProxyType(
+        {"name": "Local", "kind": "local", "production": "no", "deploy": "true", "check": "true"}
+    )
+
+    def settings(self):
+        text = self.read("docs/coordination/settings.toml")
+        return tomllib.loads(text)["authority"]["deploy_test"]
+
+    def test_a_ready_test_machine_can_be_opened_to_agents(self):
+        live = {"name": "live", "kind": "other", "production": "yes", "deploy": "x", "check": "x"}
+        answers = {**MINIMAL, "targets": [dict(self.LOCAL), live], "test_deploys": "allowed"}
+        code, output = self.create(answers)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(self.settings(), "allowed")
+        text = machines.current(self.target)
+        self.assertIn("**local**", text)
+        self.assertNotIn("**live**", text)
+        self.assertIn("It speaks for you", output)
+
+    def test_a_person_can_describe_a_machine(self):
+        later = {"targets", "test_deploys"}
+        answers = {q.id: "x" for q in QUESTIONS if q.id not in later}
+        box = ("y", "Test", "SSH", "my-box", "No", "make deploy", "make check", "", "n")
+        bad = ("y", "Test", "ssh", "sam@my-box", "no", "", "", "", "n")
+        with (
+            mock.patch("builtins.input", side_effect=[*bad, *box, "allowed"]),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            new_repo.interview(answers, self.folder / "saved.json")
+        self.assertIn("without a user or address", output.getvalue())
+        self.assertEqual(answers["test_deploys"], "allowed")
+        self.assertEqual(
+            deploy_targets(answers)["test"],
+            {
+                "kind": "ssh",
+                "host": "my-box",
+                "production": False,
+                "deploy": "make deploy",
+                "check": "make check",
+            },
+        )
+
+    def test_it_is_never_opened_unasked(self):
+        code, output = self.create({**MINIMAL, "targets": [dict(self.LOCAL)]})
+        self.assertEqual(code, 0, output)
+        self.assertEqual((self.settings(), machines.current(self.target)), ("ask", machines.OFF))
+
+    def test_a_project_without_a_repository_or_machine_says_so(self):
+        code, output = self.create(MINIMAL)
+        self.assertEqual(code, 0, output)
+        decisions = self.read("docs/decisions.md")
+        self.assertIn("Which GitHub repository will hold this project?", decisions)
+        self.assertIn("Which machines will it run on?", decisions)
+        self.assertIn("docs/coordination/targets.toml", output)
+
+
+class VersionControl(WizardTest):
+    def make(self, chosen, **more):
+        """Create a project. The wizard runs the project's own checks before it finishes."""
+        code, output = self.create({**MINIMAL, "version_control": chosen, **more})
+        self.assertEqual(code, 0, output)
+        settings = tomllib.loads(self.read("docs/coordination/settings.toml"))
+        self.assertFalse((self.target / ".github").exists())
+        self.assertNotIn("GitHub", self.read("docs/decisions.md"))
+        self.assertIn("docs/coordination/version-control.md", output)
+        self.assertNotIn("push them to a GitHub", output)
+        return settings, output
+
+    def page(self):
+        return self.read("docs/coordination/version-control.md").splitlines()[0]
+
+    def test_git_without_github(self):
+        settings, output = self.make("git", draft_prs="allowed")
+        self.assertEqual(
+            settings["version_control"], {"system": "git", "main": "main", "reviews": "none"}
+        )
+        self.assertEqual(self.page(), "# Version control: Git without GitHub")
+        self.assertTrue((self.target / ".git").is_dir())
+        self.assertTrue((self.target / ".githooks/pre-push").is_file())
+        # The permission can only be checked on GitHub, so agents still ask.
+        self.assertEqual(settings["authority"]["open_draft_pr"], "ask")
+        self.assertIn("Only GitHub can be checked", output)
+
+    def test_perforce(self):
+        settings, _ = self.make("perforce", depot_path="//depot/notes/main")
+        self.assertEqual(
+            settings["version_control"],
+            {"system": "perforce", "main": "//depot/notes/main", "reviews": "none"},
+        )
+        self.assertEqual(self.page(), "# Version control: Perforce")
+        self.assertIn(".coordination/", self.read(".p4ignore"))
+        for name in (".git", ".githooks", ".gitignore"):
+            self.assertFalse((self.target / name).exists(), name)
+
+    def test_another_system(self):
+        settings, _ = self.make("other")
+        self.assertEqual(settings["version_control"]["system"], "other")
+        self.assertEqual(self.page(), "# Version control: another system")
+        self.assertFalse((self.target / ".git").exists())
+
+    def test_a_person_is_asked_only_what_fits(self):
+        ids = {"version_control", "depot_path", "github_repo", "draft_prs", "public_pushes"}
+        for typed, expected in (
+            (["perforce", "depot", "//depot/notes", "ask"], {"depot_path": "//depot/notes"}),
+            (["git", "ask"], {}),
+            (["", "sam/notes", "ask"], {"github_repo": "sam/notes"}),
+        ):
+            answers = {q.id: "x" for q in QUESTIONS if q.id not in ids}
+            with (
+                mock.patch("builtins.input", side_effect=typed),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                new_repo.interview(answers, self.folder / "saved.json")
+            found = {k: v for k, v in answers.items() if k in ("depot_path", "github_repo")}
+            self.assertEqual(found, expected)
+
+    def test_every_choice_has_a_page_that_explains_the_same_words(self):
+        folder = ROOT / "version-control"
+        index = (folder / "README.md").read_text(encoding="utf-8")
+
+        def words(path):
+            return re.findall(r"^\| ([^|]+) \|", path.read_text(encoding="utf-8"), re.MULTILINE)
+
+        used = ROOT / "template/docs/coordination/version-control.md"
+        for name in SYSTEMS:
+            with self.subTest(name):
+                self.assertEqual(words(folder / f"{name}.md"), words(used))
+                self.assertIn(f"({name}.md)", index)
+        self.assertEqual(
+            (folder / "github.md").read_text(encoding="utf-8"), used.read_text(encoding="utf-8")
+        )
 
 
 class Refusing(WizardTest):
@@ -284,6 +440,7 @@ class Refusing(WizardTest):
     def test_bad_answers_are_explained(self):
         track = {"name": "api", "covers": "x"}
         step = {"outcome": "x", "check": "x"}
+        box = {"name": "test", "kind": "ssh", "host": "box", "production": "no"}
         cases = {
             "unknown question": ({"colour": "red"}, "is not a question"),
             "wrong type": ({"name": ["x"]}, "must be text"),
@@ -305,6 +462,26 @@ class Refusing(WizardTest):
                 "merge_notice is not in reports",
             ),
             "repository": ({"github_repo": "my project"}, "owner/name"),
+            "system": ({"version_control": "svn"}, "must be one of"),
+            "no depot": ({"version_control": "perforce"}, "required with version_control"),
+            "bad depot": (
+                {"version_control": "perforce", "depot_path": "//depot/notes/..."},
+                "must be a depot path",
+            ),
+            "stray depot": ({"depot_path": "//depot/notes"}, "only for version_control perforce"),
+            "stray repository": (
+                {"version_control": "git", "github_repo": "sam/notes"},
+                "only for version_control github",
+            ),
+            "machine kind": ({"targets": [{**box, "kind": "vm"}]}, "kind must be one of"),
+            "machine address": ({"targets": [{**box, "host": "203.0.113.7"}]}, "host must be"),
+            "machine use": ({"targets": [{**box, "production": "maybe"}]}, "true or false"),
+            "same machine": ({"targets": [box, box]}, "same name"),
+            "only production": (
+                {"targets": [{**box, "production": "yes"}], "test_deploys": "allowed"},
+                "isn't production",
+            ),
+            "no machine": ({"test_deploys": "allowed"}, "needs a machine"),
             "tool": ({"agent_tools": ["vim"]}, "vim is not one of"),
             "bad license": ({"license": "WTF"}, "must be one of"),
             "missing holder": ({"license": "MIT"}, "required for the MIT license"),
@@ -373,15 +550,16 @@ class Assistants(unittest.TestCase):
 
 class Asking(WizardTest):
     PURPOSE = ("Notes", "Notes for one person.", "Nothing is lost.", "A team tool.")
-    # Spec file, description, technology, services, data and rules are all skipped.
-    SKIP_ARCHITECTURE = ("",) * 6
+    # Version control, repository, machines, spec file, description, technology, services, data
+    # and rules are all skipped.
+    SKIP_ARCHITECTURE = ("",) * 9
     REST = (
         *("app", "Everything", "", "n"),
         *("Save", "Save a note.", "Reload and see it.", "", "n"),
         *("Someone can save", "Save one.", "", "", "", "n"),
         # No gates. Release, coordination, commands, contact and license are skipped.
         "n",
-        *("",) * 16,
+        *("",) * 15,
     )
 
     def test_a_person_can_answer_and_create(self):

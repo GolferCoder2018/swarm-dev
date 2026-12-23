@@ -2,11 +2,18 @@
 
 import os
 import re
-import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import version_control
+
+CHOSEN = version_control.settings(ROOT)
+on_github = unittest.skipUnless(CHOSEN["reviews"] == "github", "this project isn't on GitHub")
+with_git = unittest.skipUnless(CHOSEN["system"] == "git", "this project doesn't use Git")
 
 
 def read(path: str) -> str:
@@ -14,6 +21,7 @@ def read(path: str) -> str:
 
 
 class RepositoryRules(unittest.TestCase):
+    @on_github
     def test_ci_and_the_hook_run_the_same_checks(self):
         workflow = read(".github/workflows/ci.yml")
         self.assertIn("scripts/test.sh", workflow)
@@ -25,6 +33,7 @@ class RepositoryRules(unittest.TestCase):
         for command in ("tests/workflow", "check_track_ownership.py --validate", "check_links.py"):
             self.assertIn(command, script)
 
+    @on_github
     def test_ci_judges_a_pr_by_the_base_branch_rules(self):
         workflow = read(".github/workflows/track-ownership.yml")
         self.assertIn('git checkout "$BASE" -- scripts/check_track_ownership.py', workflow)
@@ -37,7 +46,8 @@ class RepositoryRules(unittest.TestCase):
             "scripts/wave.py",
             "scripts/mandate.py",
             "scripts/publishing.py",
-            ".githooks/pre-push",
+            "scripts/targets.py",
+            *([".githooks/pre-push"] if CHOSEN["system"] == "git" else []),
         ):
             self.assertTrue(os.access(ROOT / path, os.X_OK), path)
 
@@ -47,10 +57,9 @@ class RepositoryRules(unittest.TestCase):
     def test_the_readme_has_a_north_star(self):
         self.assertRegex(read("README.md"), re.compile(r"^## North Star$", re.MULTILINE))
 
+    @with_git
     def test_env_files_are_not_tracked(self):
-        tracked = subprocess.run(
-            ["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True
-        ).stdout.splitlines()
+        tracked = version_control.system(ROOT).files()
         names = {Path(path).name for path in tracked}
         secrets = {n for n in names if n == ".env" or n.startswith(".env.")} - {".env.example"}
         self.assertEqual(secrets, set())

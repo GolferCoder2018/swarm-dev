@@ -2,10 +2,12 @@
 
 Answer questions about your project and get a repository set up from the
 [template](../template/README.md). Your North Star, architecture, requirements, tracks and
-rollout plan are already in the right documents. It needs Git and Python 3.11 or later.
+rollout plan are already in the right documents. It needs Python 3.11 or later, and Git if your
+project will use it.
 
-It runs on your computer. It never commits, pushes or creates a GitHub repository. If you name
-one, it asks GitHub about it through the `gh` command, and sends nothing else.
+It runs on your computer. It never commits, submits, pushes or creates a shared repository. If you
+name one on GitHub, it asks GitHub about it through the `gh` command. If you name a machine reached over SSH, it
+tests that it can sign in, and does nothing there.
 
 ## For people
 
@@ -59,7 +61,7 @@ You are preparing decisions for the owner, not making them.
    python3 wizard/new_repo.py ../my-project --answers answers.json --no-input
    ```
 
-8. **Stop there.** Commit, push or create a GitHub repository only when the owner asks.
+8. **Stop there.** Commit, submit, push or create a repository only when the owner asks.
 
 Exit code 0 means done, 1 means something needs fixing, and 2 means the command was wrong.
 
@@ -68,17 +70,36 @@ Exit code 0 means done, 1 means something needs fixing, and 2 means the command 
 | Group | Topics | Goes to |
 | --- | --- | --- |
 | Purpose | Name, summary, North Star, what it must never become | `README.md` |
+| Where it lives | Version control system, its repository or depot path, and the machines it runs on | `docs/coordination/`, Git's `origin` |
 | Architecture | Your spec or a description, technology, services, data, rules | `docs/architecture.md`, `docs/repository-guide.md` |
 | Tracks | Parts that can be built separately, and their files | `docs/tracks/`, `docs/track_ownership.toml` |
 | Requirements | What it must do, with a check for each | `docs/requirements.md` |
 | Rollout | Milestones, target dates, approvals, release steps | `docs/roadmap.md`, `docs/decisions.md`, `docs/repository-guide.md` |
-| Coordination | Which assistant is your main contact, contact hours, time zone and days, urgent messages, GitHub repository, publishing without asking, parallel tracks, refreshing agents, how often to check, when to warn you, which messages to send | `docs/coordination/`, `AGENTS.md`, `.codex/`, `.claude/` |
+| Coordination | Which assistant is your main contact, contact hours, time zone and days, urgent messages, publishing and deploying to test machines without asking, parallel tracks, refreshing agents, how often to check, when to warn you, which messages to send | `docs/coordination/`, `AGENTS.md`, `.codex/`, `.claude/` |
 | Working on it | Commands, security contact, license | `README.md`, `scripts/`, `SECURITY.md`, `LICENSE` |
 
 Names, summary, North Star, limits, tracks, requirements and milestones are needed. The
 rest can wait.
 
+## Version control
+
+Choose `github`, `git`, `perforce` or `other`. If you skip it, the project uses GitHub.
+
+| Choice | What the wizard does |
+| --- | --- |
+| `github` | Sets up Git, a pre-push check and GitHub's CI files |
+| `git` | Sets up Git and the pre-push check. Your own host or CI runs `scripts/test.sh`. |
+| `perforce` | Asks for the depot path and adds `.p4ignore`. It doesn't contact the server. |
+| `other` | Adds a page for you to fill in with your system's commands |
+
+Each project gets one page, `docs/coordination/version-control.md`, that says what "branch", "push",
+"PR" and "merge" mean in that system. Every agent reads it first. See
+[what each system can check](../version-control/README.md).
+
 ## Letting agents publish without asking
+
+This is only for GitHub, because the wizard can't check the others. There, agents ask each time.
+
 
 Agents often stall because each push needs your approval in their own chat. If you choose
 `allowed`, the wizard writes a standing permission to `AGENTS.md`, in your name. It covers each
@@ -95,6 +116,17 @@ It checks these first, and leaves the permission out if one is missing:
 
 It also names the repository as `origin` in the new project. Read the section in `AGENTS.md`
 before you commit it, because it speaks for you.
+
+## Where it runs
+
+Describe each machine once: this computer, a VM or server reached over SSH, or a hosting service.
+Say whether real users depend on it, and how to deploy, check and undo.
+
+- For SSH, give the name from `~/.ssh/config`. The wizard refuses users and IP addresses, because
+  the file is kept in Git.
+- Agents can deploy to a test machine without asking only if you choose that and it is ready.
+  Otherwise run `scripts/targets.py check` later, then `allow`.
+- Production always needs you.
 
 ## Keeping agents on their job
 
@@ -113,6 +145,8 @@ A spec file with links to other local files fails the link check. Remove those l
 make them full web addresses.
 
 ## Changing the questions
+
+To add a version control system, see [its guide](../version-control/README.md#add-one).
 
 Questions live in `questions.py`, and `generate.py` puts the answers into the template. If
 you edit a template placeholder that the wizard fills, the tests fail until both agree.

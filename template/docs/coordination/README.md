@@ -5,7 +5,7 @@ can change one without rewriting the rest.
 
 ```text
 Owner  <->  COORDINATOR  <->  agents
-             checks GitHub and CI, keeps the state record
+             checks version control and CI, keeps the state record
 ```
 
 ## Parts
@@ -18,6 +18,8 @@ Owner  <->  COORDINATOR  <->  agents
 | Messages | [messages.md](messages.md) | A report is missing something, or says too much |
 | Steps, state and handover | [state.md](state.md), `scripts/wave.py` | You add a step or a condition, or move the record |
 | Standing permission to publish | [AGENTS.md](../../AGENTS.md#standing-permission-to-publish), `scripts/publishing.py` | Agents keep waiting to push, or shouldn't any more |
+| Version control | [version-control.md](version-control.md), `[version_control]` in the settings | You move to another system or host |
+| Machines it runs on | [targets.toml](targets.toml), `scripts/targets.py` | You add a machine, or change how to deploy to one |
 | Mandate cards | `scripts/mandate.py`, [state.md](state.md#mandate-cards) | Agents forget something the card should say |
 | Phases | [workstreams.md](../workstreams.md) | You add, remove or reorder a stage |
 
@@ -44,6 +46,7 @@ scripts/publishing.py check
 scripts/publishing.py allow
 ```
 
+- It works only with GitHub. With another system, the owner approves each push.
 - `check` needs a GitHub repository the owner administers, a signed-in `gh`, and real tracks. It
   warns if the repository is public or the main branch isn't protected.
 - `allow` writes the permission to `AGENTS.md` and the settings. Some tools accept it only from
@@ -53,6 +56,25 @@ scripts/publishing.py allow
 
 It can't make a tool accept the permission. If one still refuses, the owner approves in that
 agent's chat.
+
+## Where it runs
+
+The basic setup is a shared repository every agent can reach, and at least one machine to
+deploy to: this computer, a VM, a server or a hosting service. Describe each machine in
+[targets.toml](targets.toml), then run:
+
+```bash
+scripts/targets.py check
+```
+
+- Give each agent's computer its own SSH access to a VM, under the same host name in
+  `~/.ssh/config`. Use a key that works only for that machine, and keep it out of version control.
+- Running the project in your own clone to test it isn't a deployment.
+- One agent deploys to a machine at a time. COORDINATOR names it in the assignment.
+- `scripts/targets.py allow` lets agents deploy to test machines without asking each time. Like
+  the permission to publish, only the owner decides that, and `ask` takes it away. After any
+  change to `targets.toml`, the owner runs it again.
+- **Production always needs the owner.** No setting changes that.
 
 ## Improve it
 

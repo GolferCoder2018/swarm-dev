@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -44,6 +45,7 @@ RECORD = """# TIK
 """
 
 
+@unittest.skipUnless(shutil.which("git"), "Git isn't installed")
 class Mandate(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -175,7 +177,7 @@ class ThisProject(unittest.TestCase):
         settings = mandate.tomllib.loads((ROOT / mandate.SETTINGS).read_text(encoding="utf-8"))
         for role in {*ownership["tracks"], *settings["phases"]["tik"], "coordinator"}:
             with self.subTest(role):
-                number, text = mandate.card(role, None)
+                number, text = mandate.card(role, None, mandate.system(ROOT))
                 self.assertRegex(number, r"^[0-9a-f]{8}$")
                 self.assertIn("\nScope\n", text)
 

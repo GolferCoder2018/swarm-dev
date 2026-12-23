@@ -1,13 +1,18 @@
 """Check the coordination settings, so a typo can't quietly change who may do what."""
 
 import re
-import subprocess
+import sys
 import tomllib
 import unittest
 from pathlib import Path
 from zoneinfo import available_timezones
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import reviews
+import version_control
+
 FOLDER = ROOT / "docs/coordination"
 CHOICES = {"allowed", "ask", "owner"}
 # The owner approves each of these every time, whatever else the settings allow.
@@ -74,12 +79,18 @@ class Coordination(unittest.TestCase):
             self.assertIs(type(value), int)
             self.assertGreater(value, 0)
 
-    def test_the_private_state_record_stays_out_of_git(self):
-        self.assertIn(".coordination/", (ROOT / ".gitignore").read_text(encoding="utf-8"))
-        tracked = subprocess.run(
-            ["git", "ls-files", ".coordination"], cwd=ROOT, check=True, capture_output=True
-        )
-        self.assertEqual(tracked.stdout, b"")
+    def test_the_private_state_record_stays_out_of_version_control(self):
+        chosen = version_control.settings(ROOT)["system"]
+        if chosen == "other":
+            self.skipTest("see docs/coordination/version-control.md")
+        ignored = (ROOT / {"git": ".gitignore", "perforce": ".p4ignore"}[chosen]).read_text("utf-8")
+        self.assertIn(".coordination/", ignored)
+        tracked = version_control.system(ROOT).files()
+        self.assertEqual([name for name in tracked if name.startswith(".coordination")], [])
+
+    def test_the_version_control_settings_make_sense(self):
+        chosen = version_control.settings(ROOT)
+        self.assertEqual(version_control.problems(chosen, set(reviews.SERVICES)), [])
 
 
 if __name__ == "__main__":

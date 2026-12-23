@@ -10,11 +10,24 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from questions import QUESTIONS, contact_hours, publishing, time_zone, track_key, track_paths
+from questions import (
+    QUESTIONS,
+    SYSTEMS,
+    applies,
+    contact_hours,
+    deploy_targets,
+    machines,
+    publishing,
+    time_zone,
+    track_key,
+    track_paths,
+    version_control_of,
+)
 
 SWARM_DEV = Path(__file__).resolve().parents[1]
 TEMPLATE = SWARM_DEV / "template"
 ASSISTANTS = SWARM_DEV / "assistants"
+VERSION_CONTROL = SWARM_DEV / "version-control"
 HOOK = SWARM_DEV / "hooks/refresh.json"
 HOOK_PAGES = {"codex": ".codex/hooks.json", "claude": ".claude/settings.json"}
 OTHER_NAMES = {"dots": "dot", "openaidot": "dot", "clawdbot": "openclaw", "moltbot": "openclaw"}
@@ -37,7 +50,7 @@ def bullets(entries: list[str]) -> str:
     return "\n".join(f"- {line(entry)}" for entry in entries)
 
 
-def quoted(value: str | int | list[str]) -> str:
+def quoted(value: str | int | bool | list[str]) -> str:
     """Write text, a number or a list of text as TOML."""
     return json.dumps(value, ensure_ascii=False)
 
@@ -85,6 +98,8 @@ class Project:
         self.roadmap()
         self.decisions()
         self.coordination()
+        self.targets()
+        self.version_control()
         self.track_files()
         self.scripts()
 
@@ -253,6 +268,7 @@ class Project:
             for question in QUESTIONS
             if question.needed_for
             and question.id not in self.answers
+            and applies(question, self.answers)
             and not (has_spec and question.id in ("architecture", "data"))
         ]
         waiting += [
@@ -331,6 +347,43 @@ class Project:
                 shutil.copyfile(known, self.root / page)
             else:
                 self.fill(page, ("# Assistant: <name>", f"# Assistant: {name}"))
+
+    def version_control(self) -> None:
+        """Describe the chosen system, and take out what only works with another one."""
+        chosen = version_control_of(self.answers)
+        if chosen == "github":
+            return
+        system, reviews = SYSTEMS[chosen]
+        self.fill(
+            "docs/coordination/settings.toml",
+            ('system = "git"', f"system = {quoted(system)}"),
+            ('main = "main"', f"main = {quoted(self.answers.get('depot_path', 'main'))}"),
+            ('reviews = "github"', f"reviews = {quoted(reviews)}"),
+        )
+        text = (VERSION_CONTROL / f"{chosen}.md").read_text(encoding="utf-8")
+        text = text.replace("(../template/docs/coordination/", "(")
+        page = self.root / "docs/coordination/version-control.md"
+        page.write_text(text, encoding="utf-8")
+        shutil.rmtree(self.root / ".github")
+        if system != "git":
+            shutil.rmtree(self.root / ".githooks")
+        if system == "perforce":
+            (self.root / ".gitignore").rename(self.root / ".p4ignore")
+
+    def targets(self) -> None:
+        if not (targets := deploy_targets(self.answers)):
+            return
+        path = self.root / machines.PAGE
+        intro, found, _ = path.read_text(encoding="utf-8").partition("[targets.local]")
+        if not found:
+            raise WizardError(f"template/{machines.PAGE} no longer has its first target")
+        order = ("kind", "host", "production", *machines.COMMANDS)
+        entries = []
+        for name, target in targets.items():
+            settings = {**dict.fromkeys(machines.COMMANDS, ""), **target}
+            lines = [f"{key} = {quoted(settings[key])}" for key in order if key in settings]
+            entries.append("\n".join([f"[targets.{name}]", *lines]) + "\n")
+        path.write_text(intro + "\n".join(entries), encoding="utf-8")
 
     def track_files(self) -> None:
         tracks = self.root / "docs/tracks"
@@ -444,6 +497,8 @@ def ready_to_publish(answers: dict) -> tuple[dict | None, bool, list[str]]:
     Returns its facts, whether agents may publish without asking, and what to tell the owner.
     """
     wanted, name = answers.get("draft_prs") == "allowed", answers.get("github_repo")
+    if wanted and version_control_of(answers) != "github":
+        return None, False, ["Agents will ask before each push. Only GitHub can be checked."]
     if not name:
         later = "Agents will ask before each push, because no GitHub repository was named."
         return None, False, [later] if wanted else []
@@ -464,6 +519,19 @@ def ready_to_publish(answers: dict) -> tuple[dict | None, bool, list[str]]:
     return facts, allowed, notes
 
 
+def ready_to_deploy(root: Path, answers: dict) -> tuple[dict | None, list[str]]:
+    """Check the machines, if any were named. Returns the test ones agents may deploy to."""
+    if "targets" not in answers:
+        return None, []
+    targets, found = machines.check(root)
+    notes = [f"Machines: {text}." for state, text in found if state != "ok"]
+    if answers.get("test_deploys") != "allowed":
+        return None, notes
+    if any(state == "missing" for state, _ in found):
+        return None, [*notes, "Agents will ask before each deployment until that is fixed."]
+    return targets, notes
+
+
 def connect(root: Path, facts: dict, env: dict) -> None:
     """Name the repository as origin. Nothing is sent to it."""
     protocol = publishing.command("gh", "config", "get", "git_protocol").stdout.strip()
@@ -471,10 +539,11 @@ def connect(root: Path, facts: dict, env: dict) -> None:
     run(["git", "remote", "add", "origin", address], root, env)
 
 
-def create(target: Path, answers: dict) -> tuple[bool, list[str]]:
+def create(target: Path, answers: dict) -> tuple[bool, bool, list[str]]:
     """Build and check the project in a temporary folder, then move it into place.
 
-    Returns whether agents may publish without asking, and what the owner should know.
+    Returns whether agents may publish and deploy to test machines without asking, and what the
+    owner should know.
     """
     target = target.expanduser().resolve()
     if target.exists() and (not target.is_dir() or any(target.iterdir())):
@@ -493,13 +562,17 @@ def create(target: Path, answers: dict) -> tuple[bool, list[str]]:
         Project(root, answers).write()
         if allowed:
             publishing.write(root, facts)
-        run(["git", "init", "-b", "main"], root, env)
-        if facts:
-            connect(root, facts, env)
-        run(["git", "add", "-A"], root, env)
+        test_targets, more = ready_to_deploy(root, answers)
+        if test_targets:
+            machines.write(root, test_targets)
+        if SYSTEMS[version_control_of(answers)][0] == "git":
+            run(["git", "init", "-b", "main"], root, env)
+            if facts:
+                connect(root, facts, env)
+            run(["git", "add", "-A"], root, env)
         run(["bash", "scripts/setup.sh"], root, env)
         run(["bash", "scripts/test.sh"], root, env)
         if target.exists():
             target.rmdir()
         root.rename(target)
-    return allowed, notes
+    return allowed, bool(test_targets), notes + more

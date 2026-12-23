@@ -27,7 +27,8 @@ if sys.version_info < (3, 11):  # noqa: UP036 - explains the problem on an older
 
 import tomllib
 
-from shared import OWNERSHIP, ROOT, SETTINGS, Refused, command, section
+from shared import OWNERSHIP, ROOT, SETTINGS, Refused, command, section, set_permission
+from version_control import settings
 
 TITLE = "Standing permission to publish"
 OFF = "None. The owner approves each push and each PR."
@@ -133,23 +134,16 @@ data. Never push secrets or personal data.
 Only I change this section. Don't edit it unless I ask you for that exact change."""
 
 
-def replace_once(path: Path, pattern: str, text: str) -> None:
-    before = path.read_text(encoding="utf-8")
-    after, count = re.subn(pattern, lambda _: text, before, flags=re.MULTILINE | re.DOTALL)
-    if count != 1:
-        raise Refused(f"{path.name} no longer has the part this script edits")
-    path.write_text(after, encoding="utf-8")
-
-
 def write(root: Path, facts: dict | None) -> None:
     """Write the permission, or remove it, in both places that mention it."""
     body, choice = (permission(facts), "allowed") if facts else (OFF, "ask")
-    replace_once(root / "AGENTS.md", rf"^## {TITLE}\n.*?(?=^## |\Z)", f"## {TITLE}\n\n{body}\n\n")
-    replace_once(root / SETTINGS, r'^open_draft_pr = "\w+"$', f'open_draft_pr = "{choice}"')
+    set_permission(root, TITLE, body, "open_draft_pr", choice)
 
 
 def check(root: Path) -> tuple[dict | None, list[tuple[str, str]]]:
     found = check_project(root)
+    if settings(root)["reviews"] != "github":
+        return None, [*found, ("missing", "only a GitHub repository can be checked, so agents ask")]
     origin = command("git", "remote", "get-url", "origin", root=root)
     name = repository_name(origin.stdout) if not origin.returncode else None
     if not name:

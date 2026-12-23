@@ -2,6 +2,7 @@
 
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -77,6 +78,7 @@ class Rules(unittest.TestCase):
         self.assertTrue(run(TIK_NOTE, branch="api/search").errors)
 
 
+@unittest.skipUnless(shutil.which("git"), "Git isn't installed")
 class GitHistory(unittest.TestCase):
     """Run the checker against small temporary repositories."""
 
@@ -144,6 +146,12 @@ class GitHistory(unittest.TestCase):
         code, output = self.run_checker()
         self.assertEqual(code, 1)
         self.assertIn("src/web/page.js: owned by integrator, not api", output)
+
+    def test_a_missing_base_is_explained(self):
+        self.ownership_map("docs/*", "src/api/*")
+        self.commit()
+        with self.assertRaisesRegex(SystemExit, "--base main if there is no remote"):
+            checker.main(["--base", "origin/main"])
 
     def test_the_pr_that_adds_the_map_passes(self):
         self.commit("--allow-empty")

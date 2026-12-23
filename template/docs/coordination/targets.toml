@@ -1,0 +1,17 @@
+# The machines this project runs on. scripts/targets.py checks them.
+#
+# kind        "local" for the computer the agents run on, "ssh" for a VM or server reached
+#             over SSH, "other" for anything else, such as a hosting service.
+# host        For "ssh" only: a name from ~/.ssh/config. Never an address, a user or a key.
+#             This file is in Git, and each computer keeps its own SSH settings.
+# production  true if real users or real data depend on it. These always need the owner.
+# deploy      The command that puts the current commit there, run from the project's root.
+# check       A command that fails if the project isn't working there.
+# undo        The command that brings back the previous version.
+
+[targets.local]
+kind = "local"
+production = false
+deploy = ""
+check = ""
+undo = ""

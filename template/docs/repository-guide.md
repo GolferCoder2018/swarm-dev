@@ -39,4 +39,6 @@ See [tests](../tests/README.md) for what the suite covers.
 
 ## Release
 
+Machines and their commands are in [targets.toml](coordination/targets.toml).
+
 <Steps, who approves, how to check it worked and how to undo it.>

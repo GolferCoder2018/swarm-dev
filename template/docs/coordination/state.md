@@ -4,13 +4,13 @@
 
 | Record | Holds | Where |
 | --- | --- | --- |
-| Wave record | Findings, decisions and assignments | [Progress files](../progress/README.md), in Git |
+| Wave record | Findings, decisions and assignments | [Progress files](../progress/README.md), in version control |
 | State record | The phase, running agents, approvals and messages sent | The private place named in [settings.toml](settings.toml) |
 
 The state record is live and private. Never put passwords or keys in it. If the two records
-disagree, check Git, CI and the agents, then correct the state record.
+disagree, check version control, CI and the agents, then correct the state record.
 
-The default folder, `.coordination/`, is ignored by Git and exists in one clone on one
+The default folder, `.coordination/`, is kept out of version control and exists in one clone on one
 computer. If your assistant runs somewhere else, or you may switch assistants, use private
 storage that both can reach, and set `WAVE_STATE` to the file's path there.
 
@@ -52,7 +52,8 @@ A refused step changes nothing and lists the reasons. An accepted one is added t
 
 ## Use it
 
-It needs Python 3.11 or later, and [gh](https://cli.github.com) signed in with read access.
+It needs Python 3.11 or later. With GitHub, it also needs [gh](https://cli.github.com) signed in
+with read access.
 
 ```bash
 export WAVE_COORDINATOR="<your name>"
@@ -67,8 +68,10 @@ scripts/wave.py status
 
 Add `--dry-run` to check a step without recording it. Use `--help` for every option.
 
-**No `gh`?** Check GitHub another way, and add `--seen "<what you saw>"`. The log keeps your
-words, so the owner can tell a checked fact from a reported one.
+**No GitHub, or no `gh`?** Check merges and CI yourself, and add `--seen "<what you saw>"`. The log
+keeps your words, so the owner can tell a checked fact from a reported one. `start-tik` then takes
+the newest version from Git or Perforce, or from `--main`. For `--pr`, give your system's name for
+the review, such as a branch or changelist.
 
 ## Mandate cards
 
@@ -113,7 +116,8 @@ To turn overrides off, set `override_step` to `"owner"` in the settings.
 - **See agents.** It records what COORDINATOR reports about them.
 - **Prove an approval.** It keeps the owner's words and where they were said, so anyone can
   check them.
-- **Control an assistant that doesn't use it.** Protect the main branch on GitHub as well.
+- **Control an assistant that doesn't use it.** Protect the main line itself as well. See
+  [version control](version-control.md#keep-agents-off-the-main-line).
 - **Wake anyone up.** The assistant's schedule does that, using `[checks]` in the settings.
 - **Track the small unblocking PR** that INTEGRATOR may open after TOK closes.
 

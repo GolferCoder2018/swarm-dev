@@ -16,6 +16,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import wave
 
+import reviews
+
 SETTINGS = {
     "phases": {"tik": ["fidelity", "recorder", "integrator"], "max_parallel_tok": 2},
     "authority": {
@@ -45,13 +47,13 @@ class WaveTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.record = Path(folder.name) / "state.json"
         self.settings = json.loads(json.dumps(SETTINGS))
-        self.main, self.ci = "a" * 40, {}
+        self.main_version, self.ci = "a" * 40, {}
         self.cards = {}
         self.pr = {
-            "merged": False,
+            "task": "integrator/tik-1",
+            "version": "p" * 40,
+            "for_main": True,
             "state": "open",
-            "head": {"ref": "integrator/tik-1", "sha": "p" * 40},
-            "base": {"ref": "main"},
         }
         pages = {wave.SETTINGS: self.settings, wave.OWNERSHIP: OWNERSHIP}
         for patch in (
@@ -59,9 +61,8 @@ class WaveTest(unittest.TestCase):
                 os.environ, {"WAVE_STATE": str(self.record), "WAVE_COORDINATOR": "DOT"}
             ),
             mock.patch.object(wave, "from_main", pages.get),
-            mock.patch.object(wave, "main_branch", lambda: ("main", self.main)),
-            mock.patch.object(wave, "ci_problem", lambda commit: self.ci.get(commit)),
-            mock.patch.object(wave, "github", lambda path: self.pr),
+            mock.patch.object(wave, "service", lambda: self),
+            mock.patch.object(wave, "settings", lambda: {"reviews": "github"}),
             mock.patch.object(
                 wave,
                 "current_cards",
@@ -71,6 +72,16 @@ class WaveTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         self.ok("init")
+
+    # These three stand in for the review service.
+    def main(self):
+        return self.main_version
+
+    def ci_problem(self, version):
+        return self.ci.get(version)
+
+    def review(self, number):
+        return self.pr
 
     def run_wave(self, *args):
         output = io.StringIO()
@@ -107,7 +118,7 @@ class WaveTest(unittest.TestCase):
 
     def to_tok(self, *tracks):
         self.to_review()
-        self.pr["merged"], self.main = True, "b" * 40
+        self.pr["state"], self.main_version = "merged", "b" * 40
         self.ok("start-tok", *tracks)
 
 
@@ -174,7 +185,7 @@ class Tik(WaveTest):
         self.refused("confirm that fidelity was running first", *done)
 
     def test_main_must_pass_ci_and_have_changed(self):
-        self.ci[self.main] = "CI is still running"
+        self.ci[self.main_version] = "CI is still running"
         self.refused("CI is still running", "start-tik")
         self.ci.clear()
         self.ok("start-tik")
@@ -191,7 +202,7 @@ class Tik(WaveTest):
         self.refused("didn't deliver a plan", "tik-ready", "--pr", 7)
         self.ok("retry", "integrator", "--reason", "unblocked")
         self.do("integrator")
-        self.pr["head"]["ref"] = "api/search"
+        self.pr["task"] = "api/search"
         self.refused("isn't from integrator/tik-1", "tik-ready", "--pr", 7)
 
     def test_a_plan_can_be_reopened(self):
@@ -205,13 +216,13 @@ class Tok(WaveTest):
     def test_the_owner_must_merge_and_main_must_pass(self):
         self.to_review()
         self.refused("hasn't merged PR 7", "start-tok", "api")
-        self.pr["merged"], self.main = True, "b" * 40
-        self.ci[self.main] = "CI didn't pass"
+        self.pr["state"], self.main_version = "merged", "b" * 40
+        self.ci[self.main_version] = "CI didn't pass"
         self.refused("CI didn't pass", "start-tok", "api")
 
     def test_only_known_assigned_tracks_can_start(self):
         self.to_review()
-        self.pr["merged"] = True
+        self.pr["state"] = "merged"
         self.refused("not a TOK track: integrator", "start-tok", "integrator")
         self.refused("listed twice", "start-tok", "api", "api")
         self.ok("start-tok", "api")
@@ -321,6 +332,32 @@ class Record(WaveTest):
         self.refused("add --main", "start-tik", "--seen", "run 5 passed")
         self.ok("start-tik", "--seen", "run 5 passed", "--main", "c" * 40)
         self.assertEqual(self.state()["log"][-1]["seen"], "run 5 passed")
+
+    def test_without_a_review_service_the_coordinator_says_what_it_saw(self):
+        source = mock.Mock(latest=lambda: ("4711", ""))
+        with (
+            mock.patch.object(wave, "service", reviews.ByHand),
+            mock.patch.object(wave, "settings", lambda: {"reviews": "none"}),
+            mock.patch.object(wave, "system", lambda: source),
+        ):
+            self.refused("add --seen", "start-tik")
+            self.ok("start-tik", "--seen", "tests passed on 4711")
+            self.assertEqual(self.state()["reviewed"], "4711")
+            for stage in SETTINGS["phases"]["tik"]:
+                self.do(stage, "report")
+            self.refused("add --seen", "tik-ready", "--pr", "4720")
+            self.ok("tik-ready", "--pr", "4720", "--seen", "tests passed on shelved 4720")
+            self.assertEqual(self.state()["tik_pr"], "4720")
+            self.refused("add --seen", "start-tok", "api")
+            self.ok("start-tok", "api", "--seen", "the owner submitted 4720")
+
+    def test_a_folder_alone_cannot_say_which_version_is_newest(self):
+        source = mock.Mock(latest=lambda: (None, "read from this folder"))
+        with (
+            mock.patch.object(wave, "settings", lambda: {"reviews": "none"}),
+            mock.patch.object(wave, "system", lambda: source),
+        ):
+            self.refused("add --main", "start-tik", "--seen", "looks fine")
 
     def test_status_warns_when_things_take_too_long(self):
         self.ok("start-tik")
@@ -466,8 +503,8 @@ class ContinuousIntegration(unittest.TestCase):
             {"total_count": len(checks), "check_runs": checks},
             {"total_count": statuses, "state": state},
         ]
-        with mock.patch.object(wave, "github", side_effect=answers):
-            return wave.ci_problem("abc1234def")
+        with mock.patch.object(reviews, "github", side_effect=answers):
+            return reviews.GitHub().ci_problem("abc1234def")
 
     def test_only_a_finished_and_passing_commit_counts(self):
         passed = ("Tests", "completed", "success")
