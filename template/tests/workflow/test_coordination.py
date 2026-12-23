@@ -11,6 +11,7 @@ FOLDER = ROOT / "docs/coordination"
 CHOICES = {"allowed", "ask", "owner"}
 # The owner approves each of these every time, whatever else the settings allow.
 NEVER_ALLOWED = (
+    "override_step",
     "merge",
     "deploy",
     "spend_money",
@@ -54,6 +55,8 @@ class Coordination(unittest.TestCase):
             self.settings["phases"]["max_parallel_tok"],
             checks["every_minutes"],
             checks["stalled_after_minutes"],
+            checks["confirm_start_within_minutes"],
+            *checks["after_owner_message"],
         ):
             self.assertIs(type(value), int)
             self.assertGreater(value, 0)
@@ -64,9 +67,6 @@ class Coordination(unittest.TestCase):
             ["git", "ls-files", ".coordination"], cwd=ROOT, check=True, capture_output=True
         )
         self.assertEqual(tracked.stdout, b"")
-
-    def test_the_example_state_record_is_valid(self):
-        self.assertIn(load("state.example.toml")["phase"], {"TIK", "TOK", "IDLE"})
 
 
 if __name__ == "__main__":

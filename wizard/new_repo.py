@@ -67,8 +67,13 @@ def ask(question: Question) -> object:
     if question.kind == "text":
         options = f" [{'/'.join(question.choices)}]" if question.choices else ""
         return ask_text(f"{options.strip()}> ", question.required) or None
+    if question.kind == "number":
+        typed = ask_text("> ", question.required)
+        return int(typed) if typed.isdecimal() else typed or None
     entries = []
     if question.kind == "list":
+        if question.choices:
+            print(f"  Choose from: {', '.join(question.choices)}. One per line.")
         while answer := input(f"  {len(entries) + 1}> ").strip():
             entries.append(answer)
         return entries or None
@@ -137,7 +142,7 @@ def finish(answers: dict, target: Path, path: Path) -> str:
     steps += [
         "Commit the files, and push them to a GitHub repository when you are ready.",
         "Protect the main branch, and require the Tests and Track ownership checks.",
-        "Start tik-1 with FIDELITY, as described in docs/workstreams.md.",
+        "Create the state record with scripts/wave.py init, then start tik-1.",
     ]
     numbered = "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
     return (

@@ -27,7 +27,8 @@ class Question:
     group: str
     ask: str
     help: str
-    # text: a string. list: a list of strings. items: a list of objects with these fields.
+    # text: a string. number: a whole number above zero. list: a list of strings.
+    # items: a list of objects with these fields.
     kind: str = "text"
     required: bool = False
     fields: tuple[Field, ...] = ()
@@ -188,6 +189,35 @@ QUESTIONS = (
         choices=("ask", "allowed"),
     ),
     Question(
+        "parallel_tracks",
+        "Coordination",
+        "How many tracks may work at the same time?",
+        "Choose what you can review. If skipped, 3.",
+        kind="number",
+    ),
+    Question(
+        "check_minutes",
+        "Coordination",
+        "How often should the coordinator check on agents, PRs and CI, in minutes?",
+        "More often is faster, but uses more of the assistant's allowance. If skipped, 5.",
+        kind="number",
+    ),
+    Question(
+        "stalled_minutes",
+        "Coordination",
+        "After how many minutes without progress should it tell you?",
+        "If skipped, 30.",
+        kind="number",
+    ),
+    Question(
+        "reports",
+        "Coordination",
+        "Which messages do you want?",
+        "If skipped, all of them.",
+        kind="list",
+        choices=("phase_update", "decision_request", "merge_notice", "scorecard"),
+    ),
+    Question(
         "run_command",
         "Working on it",
         "Which command will run it locally?",
@@ -271,11 +301,16 @@ def _shape(question: Question, value: object) -> list[str]:
         if question.choices and value not in question.choices:
             return [f"must be one of: {', '.join(question.choices)}"]
         return []
+    if question.kind == "number":
+        good = type(value) is int and value > 0
+        return [] if good else ["must be a whole number above zero"]
     if not isinstance(value, list) or not value:
         return ["must be a list with at least one entry"]
     if question.kind == "list":
-        good = all(isinstance(entry, str) and entry.strip() for entry in value)
-        return [] if good else ["every entry must be text"]
+        if not all(isinstance(entry, str) and entry.strip() for entry in value):
+            return ["every entry must be text"]
+        unknown = [entry for entry in value if question.choices and entry not in question.choices]
+        return [f"{entry} is not one of: {', '.join(question.choices)}" for entry in unknown]
     found = []
     known = {field.id: field for field in question.fields}
     for number, entry in enumerate(value, 1):

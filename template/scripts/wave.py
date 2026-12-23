@@ -1,0 +1,639 @@
+#!/usr/bin/env python3
+"""Run the TIK/TOK workflow as a small state machine.
+
+Each step is allowed only from certain states, and only when its conditions hold.
+
+COORDINATOR runs this before each step. See docs/coordination/state.md.
+
+It checks merges and CI on GitHub with the gh command. It can't see an assistant's chats,
+so it records what COORDINATOR reports about agents. It never starts an agent, sends a
+message, merges or changes anything on GitHub.
+
+Exit codes: 0 done, 1 refused, 2 wrong usage.
+"""
+
+import argparse
+import contextlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+try:
+    import tomllib
+    from datetime import UTC, datetime
+except ImportError:
+    sys.exit("wave: needs Python 3.11 or later. Try python3.12 scripts/wave.py")
+
+ROOT = Path(__file__).resolve().parents[1]
+SETTINGS = "docs/coordination/settings.toml"
+OWNERSHIP = "docs/track_ownership.toml"
+# The wave's states, and the steps that move between them: step -> (from, to).
+#   IDLE -> TIK -> REVIEW -> TOK -> IDLE
+# REVIEW means the TIK PR is waiting for the owner to merge it.
+MOVES = {
+    "start-tik": ({"IDLE"}, "TIK"),
+    "tik-ready": ({"TIK", "REVIEW"}, "REVIEW"),
+    "reopen": ({"REVIEW"}, "TIK"),
+    "start-tok": ({"REVIEW"}, "TOK"),
+    "close": ({"TIK", "REVIEW", "TOK"}, "IDLE"),
+}
+# An agent's states: queued -> starting -> running -> ended. A hand-over makes a started
+# agent unverified until someone checks it.
+AGENT_MOVES = {
+    "start": ({"queued"}, "starting"),
+    "confirm": ({"starting", "unverified"}, "running"),
+    "end": ({"queued", "starting", "running", "unverified"}, "ended"),
+    "retry": ({"starting", "unverified", "ended"}, "queued"),
+}
+ACTIVE = {"starting", "running", "unverified"}
+DELIVERED = {"report", "pr", "change"}
+UNFINISHED = {"blocker", "missing", "stopped"}
+
+
+class Refused(Exception):
+    """The step isn't allowed yet. Holds every reason."""
+
+    def __init__(self, *reasons: str):
+        super().__init__("\n".join(reasons))
+        self.reasons = reasons
+
+
+def require(*checks: tuple[object, str]) -> None:
+    """Refuse the step, with every reason, unless all the conditions hold."""
+    if reasons := [reason for holds, reason in checks if not holds]:
+        raise Refused(*reasons)
+
+
+def allow(state: dict, args: argparse.Namespace, *checks: tuple[object, str]) -> None:
+    """Refuse the step unless the conditions hold or the owner approved an override."""
+    reasons = [reason for holds, reason in checks if not holds]
+    if not reasons:
+        return
+    covers = f"wave {state['wave']} {args.command} {getattr(args, 'role', '')}".strip()
+    if not args.override:
+        hint = f"to go on anyway, the owner can approve override_step for {covers!r}"
+        raise Refused(*reasons, hint)
+    authorize(state, from_main(SETTINGS), "override_step", covers)
+    args.skipped = reasons
+
+
+def now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# What the project and GitHub say
+
+
+def command(*args: str) -> subprocess.CompletedProcess:
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GH_PROMPT_DISABLED": "1"}
+    try:
+        return subprocess.run(
+            args, cwd=ROOT, env=env, check=False, capture_output=True, text=True, timeout=60
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as error:
+        return subprocess.CompletedProcess(args, 1, "", str(error))
+
+
+def from_main(page: str) -> dict:
+    """Read a TOML file from the main branch, so a branch can't loosen its own rules."""
+    if command("git", "remote", "get-url", "origin").returncode:
+        return tomllib.loads((ROOT / page).read_text(encoding="utf-8"))
+    if command("git", "fetch", "--quiet", "origin").returncode:
+        raise Refused("can't fetch main, so the current settings are unknown")
+    for ref in ("origin/HEAD", "origin/main"):
+        result = command("git", "show", f"{ref}:{page}")
+        if not result.returncode:
+            return tomllib.loads(result.stdout)
+    raise Refused(f"{page} isn't on the main branch yet. Merge the setup first.")
+
+
+def github(path: str) -> dict:
+    result = command("gh", "api", f"repos/{{owner}}/{{repo}}{path}")
+    if result.returncode:
+        detail = (result.stderr.strip() or "no answer").splitlines()[0]
+        raise Refused(
+            f"can't check GitHub: {detail}",
+            "sign in to gh, or check it another way and add --seen with what you saw",
+        )
+    return json.loads(result.stdout)
+
+
+def main_branch() -> tuple[str, str]:
+    """Return the main branch's name and latest commit."""
+    name = github("")["default_branch"]
+    return name, github(f"/commits/{name}")["sha"]
+
+
+def ci_problem(commit: str) -> str | None:
+    """Return why CI hasn't passed for this exact commit, or None if it has."""
+    checks = github(f"/commits/{commit}/check-runs?per_page=100")
+    status = github(f"/commits/{commit}/status")
+    runs, short = checks["check_runs"], commit[:7]
+    if checks["total_count"] > len(runs):
+        return f"{short} has more checks than this script can read"
+    passed = {run["name"] for run in runs if run["conclusion"] == "success"}
+    for run in runs:
+        if run["status"] != "completed":
+            return f"CI is still running for {short}: {run['name']}"
+        replaced = run["conclusion"] == "cancelled" and run["name"] in passed
+        if run["conclusion"] not in ("success", "neutral", "skipped") and not replaced:
+            return f"CI didn't pass for {short}: {run['name']} ({run['conclusion']})"
+    if status["total_count"] and status["state"] != "success":
+        return f"CI hasn't passed for {short}: {status['state']}"
+    if not passed and not status["total_count"]:
+        return f"no CI result for {short}"
+    return None
+
+
+# The state record
+
+
+def state_path() -> Path:
+    if override := os.environ.get("WAVE_STATE"):
+        return Path(override).expanduser()
+    local = tomllib.loads((ROOT / SETTINGS).read_text(encoding="utf-8"))
+    return ROOT / Path(local["records"]["state"]).expanduser()
+
+
+def load() -> dict:
+    path = state_path()
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise Refused(f"there is no state record at {path}. Run init first.") from None
+    except json.JSONDecodeError as error:
+        raise Refused(f"{path} is damaged ({error}). Restore it before going on.") from error
+
+
+def save(state: dict) -> None:
+    """Replace the record in one move, so a crash can't leave half a file."""
+    path = state_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    draft = path.with_name(path.name + ".new")
+    draft.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    draft.replace(path)
+
+
+@contextlib.contextmanager
+def lock():
+    """Let one command change the record at a time."""
+    path = state_path().with_name("wave.lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        raise Refused(f"another command is running. If none is, delete {path}") from None
+    try:
+        yield
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def in_state(state: dict, *states: str) -> list[str]:
+    return [role for role, agent in state["agents"].items() if agent["state"] in states]
+
+
+def authorize(state: dict, settings: dict, action: str, covers: str) -> None:
+    """Refuse an action the owner hasn't allowed. Uses up a matching approval."""
+    choice = settings["authority"].get(action, "ask")
+    if choice == "allowed":
+        return
+    require((choice != "owner", f"only the owner may do this: {action}"))
+    for approval in state["approvals"]:
+        wanted = (action, covers, "open")
+        if (approval["action"], approval["covers"], approval["state"]) == wanted:
+            approval.update(state="used", used=now())
+            return
+    raise Refused(f"{action} needs an open approval that covers exactly {covers!r}")
+
+
+# Steps. Each one checks its conditions, changes the state and returns what to say.
+
+
+def start_tik(state: dict, args: argparse.Namespace) -> str:
+    if args.seen:
+        require((args.main, "add --main with the commit you checked"))
+        commit, problem = args.main, None
+    else:
+        commit = main_branch()[1]
+        problem = ci_problem(commit)
+    require(
+        (
+            commit != state["reviewed"] or args.reason,
+            "main hasn't changed since the last TIK. Add --reason if something else has.",
+        )
+    )
+    allow(state, args, (not problem, problem))
+    stages = from_main(SETTINGS)["phases"]["tik"]
+    state.update(
+        wave=state["wave"] + 1,
+        reviewed=commit,
+        tik_pr=None,
+        agents={stage: {"state": "queued"} for stage in stages},
+    )
+    return f"TIK {state['wave']} is open at {commit[:7]}. Next: start {stages[0]}."
+
+
+def tik_ready(state: dict, args: argparse.Namespace) -> str:
+    agents = state["agents"]
+    waiting = [role for role, agent in agents.items() if agent["state"] != "ended"]
+    require((not waiting, f"these stages haven't ended: {', '.join(waiting)}"))
+    last = list(agents)[-1]
+    require((agents[last]["outcome"] in DELIVERED, f"{last} didn't deliver a plan"))
+    if not args.seen:
+        pr = github(f"/pulls/{args.pr}")
+        branch = f"{from_main(OWNERSHIP)['planner']}/tik-{state['wave']}"
+        problem = ci_problem(pr["head"]["sha"])
+        require(
+            (pr["head"]["ref"] == branch, f"PR {args.pr} isn't from {branch}"),
+            (pr["base"]["ref"] == main_branch()[0], f"PR {args.pr} isn't for the main branch"),
+            (pr["merged"] or pr["state"] == "open", f"PR {args.pr} is closed"),
+        )
+        allow(state, args, (not problem, problem))
+    state["tik_pr"] = args.pr
+    return f"PR {args.pr} is ready. Ask the owner to merge it."
+
+
+def reopen(state: dict, args: argparse.Namespace) -> str:
+    last = list(state["agents"])[-1]
+    state["agents"][last] = {"state": "queued"}
+    return f"TIK {state['wave']} is open again. Next: start {last}."
+
+
+def start_tok(state: dict, args: argparse.Namespace) -> str:
+    ownership = from_main(OWNERSHIP)
+    known = ownership["tracks"].keys() - {ownership["planner"]}
+    unknown = [track for track in args.tracks if track not in known]
+    require(
+        (not unknown, f"not a TOK track: {', '.join(unknown)}"),
+        (len(set(args.tracks)) == len(args.tracks), "a track is listed twice"),
+    )
+    if not args.seen:
+        merged = github(f"/pulls/{state['tik_pr']}")["merged"]
+        problem = ci_problem(main_branch()[1])
+        allow(
+            state,
+            args,
+            (merged, f"the owner hasn't merged PR {state['tik_pr']}"),
+            (not problem, problem),
+        )
+    state.update(agents={track: {"state": "queued"} for track in args.tracks})
+    return f"TOK {state['wave']} is open. Assigned: {', '.join(args.tracks)}."
+
+
+def close(state: dict, args: argparse.Namespace) -> str:
+    phase, active = state["phase"], in_state(state, *ACTIVE)
+    queued = in_state(state, "queued")
+    require(
+        (not active, f"these agents haven't ended: {', '.join(active)}"),
+        (
+            phase != "TOK" or not queued,
+            f"start these, or end them with a blocker: {', '.join(queued)}",
+        ),
+        (phase == "TOK" or args.reason, "closing TIK without a TOK needs --reason"),
+    )
+    return f"{phase} {state['wave']} is closed."
+
+
+def start(state: dict, args: argparse.Namespace) -> str:
+    role, agents, phase = args.role, state["agents"], state["phase"]
+    require((phase in ("TIK", "TOK"), f"no agent can start in {phase}"))
+    settings = from_main(SETTINGS)
+    unverified = in_state(state, "unverified")
+    require((not unverified, f"check these agents first: {', '.join(unverified)}"))
+    if phase == "TIK":
+        order = list(agents)
+        before = [r for r in order[: order.index(role)] if agents[r]["state"] != "ended"]
+        require((not before, f"these stages come first: {', '.join(before)}"))
+    else:
+        limit, busy = settings["phases"]["max_parallel_tok"], in_state(state, *ACTIVE)
+        full = f"all {limit} slots are in use: {', '.join(busy)}"
+        allow(state, args, (len(busy) < limit, full))
+    authorize(state, settings, "start_assigned_work", f"{phase}-{state['wave']} {role}")
+    agents[role]["since"] = now()
+    return f"Start {role} now. When you see it running, confirm it with its run ID."
+
+
+def confirm(state: dict, args: argparse.Namespace) -> str:
+    state["agents"][args.role].update(run=args.run, since=now())
+    return f"{args.role} is running."
+
+
+def end(state: dict, args: argparse.Namespace) -> str:
+    agent = state["agents"][args.role]
+    seen = agent["state"] == "running" or args.outcome not in DELIVERED
+    require((seen, f"confirm that {args.role} was running first"))
+    agent.update(outcome=args.outcome, result=args.result, since=now())
+    return f"{args.role} ended with: {args.outcome}."
+
+
+def retry(state: dict, args: argparse.Namespace) -> str:
+    agents = state["agents"]
+    delivered = agents[args.role].get("outcome") in DELIVERED
+    order = list(agents)
+    later = order[order.index(args.role) + 1 :]
+    begun = [role for role in later if agents[role]["state"] != "queued"]
+    require(
+        (state["phase"] in ("TIK", "TOK"), f"no agent can start in {state['phase']}"),
+        (not delivered, f"{args.role} already delivered its work"),
+        (state["phase"] != "TIK" or not begun, f"a later stage has begun: {', '.join(begun)}"),
+    )
+    agents[args.role] = {"state": "queued"}
+    return f"{args.role} can be started again."
+
+
+def approve(state: dict, args: argparse.Namespace) -> str:
+    choice = from_main(SETTINGS)["authority"].get(args.action, "ask")
+    require(
+        (choice != "owner", f"the owner does this themselves: {args.action}"),
+        (choice != "allowed", f"{args.action} is already allowed"),
+    )
+    state["approvals"].append(
+        {
+            "action": args.action,
+            "covers": args.covers,
+            "words": args.words,
+            "source": args.source,
+            "state": "open",
+            "given": now(),
+        }
+    )
+    return f"Recorded. It covers one use of {args.action}: {args.covers}"
+
+
+def use(state: dict, args: argparse.Namespace) -> str:
+    authorize(state, from_main(SETTINGS), args.action, args.covers)
+    return f"Go ahead once with {args.action}: {args.covers}"
+
+
+def withdraw(state: dict, args: argparse.Namespace) -> str:
+    found = [
+        approval
+        for approval in state["approvals"]
+        if (approval["action"], approval["covers"], approval["state"])
+        == (args.action, args.covers, "open")
+    ]
+    require((found, "there is no open approval like that"))
+    for approval in found:
+        approval["state"] = "withdrawn"
+    return "Withdrawn."
+
+
+def notice(state: dict, args: argparse.Namespace) -> str:
+    wanted = from_main(SETTINGS)["contact"]["send"]
+    sent = any((m["kind"], m["about"]) == (args.kind, args.about) for m in state["messages"])
+    require(
+        (args.kind in wanted, f"the settings don't list {args.kind}"),
+        (not sent or args.again, "this was already sent. Add --again if it didn't arrive."),
+    )
+    state["messages"].append({"kind": args.kind, "about": args.about, "at": now()})
+    return "Send it now."
+
+
+def hand_over(state: dict, args: argparse.Namespace) -> str:
+    for role in in_state(state, "starting", "running"):
+        state["agents"][role]["state"] = "unverified"
+    state["coordinator"] = args.to
+    return f"{args.to} is now COORDINATOR. Running agents need checking before new work starts."
+
+
+def next_step(state: dict) -> str:
+    """Suggest what to do next, from the record alone."""
+    if roles := in_state(state, "unverified"):
+        return f"check these agents, then confirm, end or retry them: {', '.join(roles)}"
+    if roles := in_state(state, "starting"):
+        return f"check that these began, then confirm or retry them: {', '.join(roles)}"
+    if state["phase"] == "IDLE":
+        return "start-tik, once something has changed"
+    queued, running = in_state(state, "queued"), in_state(state, "running")
+    if state["phase"] == "TIK":
+        if running:
+            return f"wait for {running[0]} to end"
+        if queued:
+            return f"start {queued[0]}"
+        return "tik-ready, once the TIK PR is open and its CI passes"
+    if state["phase"] == "REVIEW":
+        return f"start-tok, once the owner merges PR {state['tik_pr']} and main's CI passes"
+    if queued:
+        return f"start {queued[0]}, if a slot is free"
+    return f"wait for {', '.join(running)} to end" if running else "close"
+
+
+def warnings(state: dict, checks: dict) -> list[str]:
+    """Point out what has taken too long, using the limits in the settings."""
+
+    def minutes(moment: str) -> int:
+        then = datetime.strptime(moment, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+        return int((datetime.now(UTC) - then).total_seconds() // 60)
+
+    found = [
+        f"{role} has not been seen running after {minutes(state['agents'][role]['since'])} minutes"
+        for role in in_state(state, "starting")
+        if minutes(state["agents"][role]["since"]) >= checks["confirm_start_within_minutes"]
+    ]
+    quiet = minutes(state["log"][-1]["at"])
+    stuck = state["phase"] != "IDLE" and not in_state(state, "running")
+    if stuck and quiet >= checks["stalled_after_minutes"]:
+        found.append(f"nothing is running and nothing has moved for {quiet} minutes")
+    return found
+
+
+def show(state: dict) -> str:
+    lines = [
+        f"Phase:       {state['phase']} (wave {state['wave']})",
+        f"Coordinator: {state['coordinator']}",
+        f"Reviewed:    {(state['reviewed'] or 'nothing yet')[: 7 if state['reviewed'] else None]}",
+    ]
+    for role, agent in state["agents"].items():
+        details = [agent["state"], agent.get("run"), agent.get("outcome"), agent.get("result")]
+        lines.append(f"  {role}: {' | '.join(detail for detail in details if detail)}")
+    lines += [
+        f"  approval open: {approval['action']} | {approval['covers']}"
+        for approval in state["approvals"]
+        if approval["state"] == "open"
+    ]
+    checks = tomllib.loads((ROOT / SETTINGS).read_text(encoding="utf-8"))["checks"]
+    lines += [f"Warning:     {warning}" for warning in warnings(state, checks)]
+    return "\n".join([*lines, f"Next:        {next_step(state)}"])
+
+
+def parse(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    commands = parser.add_subparsers(dest="command", required=True, metavar="command")
+
+    def add(name: str, step, about: str, *options: tuple[str, dict]) -> None:
+        sub = commands.add_parser(name, help=about, description=about)
+        for option, details in options:
+            sub.add_argument(option, **details)
+        if name != "status":
+            sub.add_argument(
+                "--as",
+                dest="who",
+                default=os.environ.get("WAVE_COORDINATOR"),
+                help="your name as COORDINATOR, or set WAVE_COORDINATOR",
+            )
+            sub.add_argument("--dry-run", action="store_true", help="check, but record nothing")
+        sub.set_defaults(step=step)
+
+    def need(about: str) -> dict:
+        return {"required": True, "help": about}
+
+    role = ("role", {"help": "the stage or track key, such as fidelity or api"})
+    seen = ("--seen", {"help": "what you saw, if you checked GitHub without this script"})
+    reason = ("--reason", {"help": "why"})
+    override = ("--override", {"help": "why, once the owner has approved override_step"})
+    action = ("action", {"help": "a name from [authority] in the settings"})
+    covers = ("--covers", need("the exact action, commit and destination"))
+
+    as_json = ("--json", {"action": "store_true", "help": "print the whole record"})
+    add("status", None, "show the record and the next step", as_json)
+    first = ("--wave", {"type": int, "default": 0, "help": "the last wave already finished"})
+    add("init", None, "create the record", first)
+    add(
+        "start-tik",
+        start_tik,
+        "open TIK. Needs main's CI to have passed",
+        reason,
+        seen,
+        override,
+        ("--main", {"help": "the main commit, when using --seen"}),
+    )
+    add("start", start, "check that an agent may start, just before you start it", role, override)
+    add("confirm", confirm, "record that you saw it running", role, ("--run", need("run ID")))
+    add(
+        "end",
+        end,
+        "record how an agent ended",
+        role,
+        ("--outcome", {**need("result"), "choices": sorted(DELIVERED | UNFINISHED)}),
+        ("--result", need("the PR, commit, report or reason")),
+    )
+    add("retry", retry, "queue an agent again", role, ("--reason", need("why")))
+    pr = ("--pr", {**need("the TIK PR's number"), "type": int})
+    add("tik-ready", tik_ready, "record a TIK PR that is ready for the owner", pr, seen, override)
+    add("reopen", reopen, "go back to TIK, so the plan can change", ("--reason", need("why")))
+    tracks = ("tracks", {"nargs": "+", "help": "assigned tracks, in priority order"})
+    add(
+        "start-tok",
+        start_tok,
+        "open TOK. Needs the TIK PR merged and main's CI",
+        tracks,
+        seen,
+        override,
+    )
+    add("close", close, "close the open phase", reason)
+    add(
+        "approve",
+        approve,
+        "record the owner's approval",
+        action,
+        covers,
+        ("--words", need("the owner's exact words")),
+        ("--source", need("where they said it")),
+    )
+    add("use", use, "check for an approval and use it up, just before the action", action, covers)
+    add("withdraw", withdraw, "cancel an unused approval", action, covers)
+    add(
+        "notice",
+        notice,
+        "check that a message wasn't already sent, just before you send it",
+        ("kind", {"help": "a name from send in the settings"}),
+        ("--about", need("what it is about, such as 'PR 12 ready'")),
+        ("--again", {"action": "store_true", "help": "send it again"}),
+    )
+    add(
+        "hand-over",
+        hand_over,
+        "make someone else COORDINATOR",
+        ("--to", need("the new COORDINATOR")),
+        ("--words", need("the owner's exact words")),
+    )
+    args = parser.parse_args(argv)
+    if args.command != "status" and not args.who:
+        parser.error("add --as with your name, or set WAVE_COORDINATOR")
+    return args
+
+
+def details(args: argparse.Namespace) -> dict:
+    """Return what was typed, for the log."""
+    skip = {"step", "command", "who", "dry_run"}
+    return {key: value for key, value in vars(args).items() if value and key not in skip}
+
+
+def move(state: dict, args: argparse.Namespace) -> str:
+    """Take one step, if the wave or the agent is in a state that allows it."""
+    if args.command in MOVES:
+        before, after = MOVES[args.command]
+        phase = state["phase"]
+        needs = " or ".join(sorted(before))
+        require((phase in before, f"{args.command} needs {needs}, and this is {phase}"))
+        message = args.step(state, args)
+        state["phase"] = after
+    elif args.command in AGENT_MOVES:
+        before, after = AGENT_MOVES[args.command]
+        require((args.role in state["agents"], f"{args.role} has no assignment in this phase"))
+        current = state["agents"][args.role]["state"]
+        require((current in before, f"{args.role} is {current}, so it can't {args.command}"))
+        message = args.step(state, args)
+        state["agents"][args.role]["state"] = after
+    else:
+        message = args.step(state, args)
+    return message
+
+
+def run(args: argparse.Namespace) -> str:
+    if args.command == "init":
+        require((not state_path().exists(), f"{state_path()} already exists"))
+        state = {
+            "version": 1,
+            "coordinator": args.who,
+            "wave": args.wave,
+            "phase": "IDLE",
+            "reviewed": None,
+            "tik_pr": None,
+            "agents": {},
+            "approvals": [],
+            "messages": [],
+            "log": [],
+        }
+        message = f"Created {state_path()}. Keep it private."
+    else:
+        state = load()
+        require(
+            (
+                state["coordinator"] == args.who or args.command == "hand-over",
+                f"{state['coordinator']} is COORDINATOR, not {args.who}. See hand-over.",
+            )
+        )
+        message = move(state, args)
+    if args.dry_run:
+        return f"Allowed. Nothing was recorded. ({message})"
+    entry = {"at": now(), "by": args.who, "step": args.command, **details(args)}
+    state["log"].append(entry)
+    save(state)
+    return message
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse(argv)
+    try:
+        if args.command == "status":
+            state = load()
+            print(json.dumps(state, indent=2, ensure_ascii=False) if args.json else show(state))
+        else:
+            with lock():
+                message = run(args)
+            print(message)
+    except Refused as error:
+        for reason in error.reasons:
+            print(f"refused: {reason}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

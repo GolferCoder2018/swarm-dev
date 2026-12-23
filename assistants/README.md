@@ -20,7 +20,8 @@ run the page's trial before you give it real work, and send it this:
 ```text
 You are COORDINATOR for <repository>. Read AGENTS.md, docs/tracks/COORDINATOR.md and
 everything in docs/coordination/. Check the current state of the repository and its
-agents. Don't start, stop or message any agent yet. Tell me the current phase, what is
+agents, and run scripts/wave.py status if a state record exists. Don't start, stop or
+message any agent yet. Tell me the current phase, what is
 running or waiting, what you can't confirm, any decision you need from me, and the first
 step you suggest. Then wait for my go-ahead.
 ```

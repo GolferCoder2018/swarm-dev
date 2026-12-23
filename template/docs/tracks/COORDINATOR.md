@@ -22,7 +22,7 @@ These hold whichever assistant has the job. Everything else can be changed.
    promise, silence or an open PR doesn't prove that work started or finished.
 3. **Never widen an approval.** It covers the exact action the owner approved, once.
    Silence is not approval. Pass on the owner's words, not your summary of them.
-4. **Never work around a refusal.** If a tool or agent refuses, ask the owner for the
+4. **Never work around a refusal.** If a tool, script or agent refuses, ask the owner for the
    narrowest approval that would clear it.
 5. **Keep the state outside your memory.** Update the
    [state record](../coordination/state.md) before and after each step, so another
@@ -31,20 +31,15 @@ These hold whichever assistant has the job. Everything else can be changed.
 
 ## Each time you wake up
 
-1. Read the settings on the main branch and the state record.
+1. Read the settings on the main branch, and run `scripts/wave.py status`.
 2. Check agents, PRs, main and CI. Correct the record if it is wrong.
-3. Take the next step in the table if everything it needs is true.
-4. Record what you did and what you are waiting for.
+3. Run the next step in `scripts/wave.py`. If it is allowed, do it once.
+4. If it is refused, wait or ask the owner. Don't edit the state record to get past it.
 5. Tell the owner only what the settings say to send.
 
-| Step | What must be true first |
-| --- | --- |
-| Start TIK | TOK is closed, main's CI passed, and something has changed since the last TIK |
-| Start the next TIK stage | The last stage has ended, and its output or the reason it's missing is saved |
-| Ask the owner to merge the TIK PR | All stages have ended and the PR's CI passed |
-| Start TOK | The owner merged the TIK PR, main's CI passed, and no TIK agent is running |
-| Fill a free slot | A track's agent has ended. Its CI may still be running. |
-| Close TOK | Every assigned track has ended with a PR, a tested local change or a blocker |
+The script checks the conditions for each step.
+[State and handover](../coordination/state.md) lists them, and how the owner can approve an
+exception. If you can't run it, follow the same table by hand.
 
 Pass each stage's original report to the next one, not a summary of it. Use the
 [message templates](../coordination/messages.md) for every start, update and decision.

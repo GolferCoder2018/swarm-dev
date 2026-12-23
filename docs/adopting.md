@@ -52,7 +52,9 @@ ones.
    need a paid plan for this on private repositories. If yours can't, wait for green CI
    before every merge.
 4. Add a dependency audit to CI and your package manager to `.github/dependabot.yml`.
-5. Run `tik-1`. COORDINATOR starts FIDELITY, then RECORDER, then INTEGRATOR. Merge the PR,
+5. Create the state record with `scripts/wave.py init`, as described in
+   `docs/coordination/state.md`.
+6. Run `tik-1`. COORDINATOR starts FIDELITY, then RECORDER, then INTEGRATOR. Merge the PR,
    and it starts the assigned tracks. Without an assistant, start each one yourself.
 
 ## Start smaller

@@ -16,7 +16,7 @@ Owner  <->  COORDINATOR  <->  agents
 | The owner's choices | [settings.toml](settings.toml) | You want more or less autonomy, contact or parallel work |
 | Assistant | [assistant.md](assistant.md) | You switch to another assistant |
 | Messages | [messages.md](messages.md) | A report is missing something, or says too much |
-| State and handover | [state.md](state.md) | You move the record or add to it |
+| Steps, state and handover | [state.md](state.md), `scripts/wave.py` | You add a step or a condition, or move the record |
 | Phases | [workstreams.md](../workstreams.md) | You add, remove or reorder a stage |
 
 ## Extend it
@@ -28,6 +28,8 @@ Owner  <->  COORDINATOR  <->  agents
 - **Add a track:** use the [track template](../tracks/TRACK_TEMPLATE.md).
 - **Add a report:** add a template to `messages.md`, and its name to `send` in the settings.
 - **Add an approval type:** add a line to `[authority]` in the settings.
+- **Add a step or condition:** edit `MOVES` or the step's function in `scripts/wave.py`, add a
+  test for the refusal, and update the table in `state.md`.
 - **Work without an assistant:** set `assistant` to `"none"`. The owner follows the brief.
 
 ## Improve it
@@ -40,4 +42,4 @@ INTEGRATOR considers them at the next TIK.
 3. Record it in [decisions](../decisions.md) with what you expect and when to review it.
 4. At the review, keep it, change it or undo it.
 
-The owner approves changes to the core rules and to `[authority]`.
+The owner approves changes to the core rules, `[authority]` and `scripts/wave.py`.

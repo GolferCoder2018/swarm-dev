@@ -14,9 +14,12 @@ max_parallel_tok = 3
 # "allowed" = COORDINATOR or the assigned agent may do it without asking each time.
 # "ask"     = the owner approves each one, then the agent does it.
 # "owner"   = the owner does it.
-# Anything not listed is "ask". The last six can never be "allowed".
+# Anything not listed is "ask". Every line after open_draft_pr can never be "allowed".
 start_assigned_work = "allowed"
 open_draft_pr = "ask"
+# Take a step in scripts/wave.py although a condition isn't met, such as CI. "owner" turns
+# overrides off.
+override_step = "ask"
 merge = "owner"
 deploy = "owner"
 spend_money = "ask"
@@ -33,10 +36,14 @@ send = ["phase_update", "decision_request", "merge_notice", "scorecard"]
 [checks]
 # How often to look for changes if nothing wakes the assistant sooner.
 every_minutes = 5
+# Extra checks after a message from the owner, in minutes. Use [] for none.
+after_owner_message = [1, 2, 4, 8, 16]
+# Warn when an agent was started but hasn't been seen running for this long.
+confirm_start_within_minutes = 10
 # Tell the owner when no work can move for this long.
 stalled_after_minutes = 30
 
 [records]
 # Where the live state is kept. It holds chat links and approvals, so keep it private and
 # out of Git. Choose somewhere a replacement assistant can also reach.
-state = ".coordination/state.toml"
+state = ".coordination/state.json"

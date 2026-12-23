@@ -31,7 +31,12 @@ class RepositoryRules(unittest.TestCase):
         self.assertIn('--branch "$BRANCH"', workflow)
 
     def test_scripts_are_executable(self):
-        for path in ("scripts/setup.sh", "scripts/test.sh", ".githooks/pre-push"):
+        for path in (
+            "scripts/setup.sh",
+            "scripts/test.sh",
+            "scripts/wave.py",
+            ".githooks/pre-push",
+        ):
             self.assertTrue(os.access(ROOT / path, os.X_OK), path)
 
     def test_agents_share_one_set_of_rules(self):

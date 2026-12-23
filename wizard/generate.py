@@ -35,8 +35,8 @@ def bullets(entries: list[str]) -> str:
     return "\n".join(f"- {line(entry)}" for entry in entries)
 
 
-def quoted(value: str | list[str]) -> str:
-    """Write text, or a list of text, as TOML."""
+def quoted(value: str | int | list[str]) -> str:
+    """Write text, a number or a list of text as TOML."""
     return json.dumps(value, ensure_ascii=False)
 
 
@@ -293,12 +293,23 @@ class Project:
 
     def coordination(self) -> None:
         name = line(self.answers.get("coordinator", ""))
-        hours = line(self.answers.get("contact_hours", "")) or "any time"
+        changes = {
+            'assistant = "none"': name,
+            'hours = "any time"': line(self.answers.get("contact_hours", "")),
+            'open_draft_pr = "ask"': self.answers.get("draft_prs"),
+            "max_parallel_tok = 3": self.answers.get("parallel_tracks"),
+            "every_minutes = 5": self.answers.get("check_minutes"),
+            "stalled_after_minutes = 30": self.answers.get("stalled_minutes"),
+            'send = ["phase_update", "decision_request", "merge_notice", "scorecard"]': (
+                self.answers.get("reports")
+            ),
+        }
         self.fill(
             "docs/coordination/settings.toml",
-            ('assistant = "none"', f"assistant = {quoted(name or 'none')}"),
-            ('hours = "any time"', f"hours = {quoted(hours)}"),
-            ('open_draft_pr = "ask"', f'open_draft_pr = "{self.answers.get("draft_prs", "ask")}"'),
+            *(
+                (old, f"{old.partition(' = ')[0]} = {quoted(new)}" if new else old)
+                for old, new in changes.items()
+            ),
         )
         if name:
             page = "docs/coordination/assistant.md"

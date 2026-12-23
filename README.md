@@ -49,7 +49,8 @@ flowchart LR
 ```
 
 Its rules are the same for every [assistant](assistants/README.md), and it can't approve
-anything on your behalf. No assistant? You can do the job yourself.
+anything on your behalf. A small state machine refuses steps taken too early, such as
+building before you merge the plan. No assistant? You can do the job yourself.
 
 See the [full workflow map](docs/workflow.md).
 
@@ -74,13 +75,13 @@ docs/
   tracks/                One brief per agent
   progress/              One note per PR
   reviews/               Dated audits
-scripts/                 Setup, tests, link check and ownership check
+scripts/                 Setup, tests, link check, ownership check and wave steps
 tests/workflow/          Tests that keep these safeguards in place
 .githooks/, .github/     Pre-push check, CI, Dependabot and PR template
 ```
 
-The checks need Python 3.11 or later and nothing else, so they work with a project in any
-language.
+The checks need only Python 3.11 or later, and the wave script also uses GitHub's `gh`
+command. Both work with a project in any language.
 
 ## What's in this repository
 

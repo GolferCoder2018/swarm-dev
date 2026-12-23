@@ -43,9 +43,14 @@ messages both ways. The role has a small fixed core and parts you can swap:
 | Part | Fixed or yours to change |
 | --- | --- |
 | Six core rules: one phase at a time, verify, never widen an approval, never work around a refusal, keep state outside memory, do each step once | Fixed. Changing one needs the human. |
-| Authority, contact hours, parallel limit, stages, reports | Yours, in `docs/coordination/settings.toml` |
+| Authority, contact hours, checks, parallel limit, stages, reports | Yours, in `docs/coordination/settings.toml` |
 | How one assistant starts agents, wakes up and remembers | Swap `docs/coordination/assistant.md`. See [assistants](../assistants/README.md). |
 | Message templates and the state record | Yours to extend |
+
+A small state machine, `scripts/wave.py`, refuses a step that comes too early: IDLE, TIK,
+REVIEW, TOK and back to IDLE. It checks merges and CI on GitHub itself. The human can approve
+an exception, which is logged. See the
+[full list of steps](../template/docs/coordination/state.md#the-state-machine).
 
 A test checks the settings. Merging, deploying, spending, using real data, changing access
 and deleting data can never be set to run without the human.

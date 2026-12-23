@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "wizard"))
 
 import new_repo
 from generate import assistant_page
-from questions import problems
+from questions import BY_ID, QUESTIONS, problems
 
 EXAMPLE = json.loads((ROOT / "examples/new-repo-answers.json").read_text(encoding="utf-8"))
 MINIMAL = {
@@ -38,6 +38,7 @@ FORMS = {
     "docs/tracks/README.md",
     "docs/coordination/assistant.md",
     "docs/coordination/messages.md",
+    "docs/coordination/state.md",
     "docs/tracks/INTEGRATOR.md",
     "docs/tracks/RECORDER.md",
     "docs/workstreams.md",
@@ -127,6 +128,10 @@ class Creating(WizardTest):
         self.assertEqual(settings["contact"]["hours"], "08:00 to 20:00 Pacific")
         self.assertEqual(settings["authority"]["open_draft_pr"], "allowed")
         self.assertEqual(settings["authority"]["merge"], "owner")
+        self.assertEqual(settings["phases"]["max_parallel_tok"], 2)
+        self.assertEqual(settings["checks"]["every_minutes"], 10)
+        self.assertEqual(settings["checks"]["stalled_after_minutes"], 45)
+        self.assertEqual(settings["contact"]["send"], EXAMPLE["reports"])
         page = (ROOT / "assistants/dot.md").read_text(encoding="utf-8")
         self.assertEqual(self.read("docs/coordination/assistant.md"), page)
 
@@ -196,6 +201,9 @@ class Refusing(WizardTest):
             "unknown question": ({"colour": "red"}, "is not a question"),
             "wrong type": ({"name": ["x"]}, "must be text"),
             "empty text": ({"never": "  "}, "must be text"),
+            "zero": ({"check_minutes": 0}, "above zero"),
+            "number as text": ({"parallel_tracks": "3"}, "whole number"),
+            "unknown report": ({"reports": ["daily"]}, "daily is not one of"),
             "bad license": ({"license": "WTF"}, "must be one of"),
             "missing holder": ({"license": "MIT"}, "required for the MIT license"),
             "missing field": ({"tracks": [{"name": "api"}]}, "needs covers"),
@@ -271,7 +279,7 @@ class Asking(WizardTest):
         *("Someone can save", "Save one.", "", "", "", "n"),
         # No gates. Release, coordination, commands, contact and license are skipped.
         "n",
-        *("",) * 9,
+        *("",) * 13,
     )
 
     def test_a_person_can_answer_and_create(self):
@@ -290,6 +298,17 @@ class Asking(WizardTest):
         self.assertEqual(code, 0, output)
         self.assertIn("Continuing from", output)
         self.assertEqual(self.left_over, [])
+
+    def test_a_number_is_read_and_checked(self):
+        question = BY_ID["check_minutes"]
+        answers = {q.id: "x" for q in QUESTIONS if q.id != question.id}
+        with (
+            mock.patch("builtins.input", side_effect=["often", "0", "15"]),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            new_repo.interview(answers, self.folder / "saved.json")
+        self.assertEqual(answers["check_minutes"], 15)
+        self.assertEqual(output.getvalue().count("whole number above zero"), 2)
 
     def test_a_bad_answer_is_asked_again(self):
         bad = ("web-app", "Everything", "", "n")

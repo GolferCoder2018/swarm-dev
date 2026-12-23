@@ -51,17 +51,17 @@ on one codebase.
 | An approval passed on by the coordinator was refused by the agent's own tools. | Never work around it. Ask the owner to approve that exact action in the agent's chat. |
 | The state lived in one assistant's memory and chats. | Keep a state record outside it, with handover steps. |
 | Progress updates repeated an old score. | Count requirements with evidence, and compare with the last scorecard. A score may fall. |
-| Overlapping checks could send a notice twice or start work twice. | Record each step, and look there before acting. |
+| Overlapping checks could send a notice twice or start work twice. | A script records each step, and refuses to repeat it. |
+| Written rules didn't stop a step from being taken too early. | The workflow is a state machine. A step is refused until its conditions hold. |
+| A strict rule can block an urgent fix. | The owner can approve one exception. The reason is logged. |
 | Rules written around one assistant don't move to another. | Keep what differs on one page per assistant. |
 
 ## Still open
 
 **Ideas to try next**
 
-- **Enforce the steps with a small program.** Today COORDINATOR follows written rules. A
-  script could refuse a step whose conditions aren't met, and record it only once.
 - **React to events.** Checking every few minutes works, but it's slow and can be late. PR,
-  CI and agent-finished events could trigger work, with checks as a backup.
+  CI and agent-finished events could run `scripts/wave.py`, with checks as a backup.
 - **Make approvals travel.** An approval tied to one commit and action, with an expiry, could
   be checked by the agent that uses it. The agent's tools would have to accept it.
 - **Add a shorter TIK for urgent releases.** What can be skipped safely, and who decides?

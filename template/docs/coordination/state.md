@@ -7,19 +7,94 @@
 | Wave record | Findings, decisions and assignments | [Progress files](../progress/README.md), in Git |
 | State record | The phase, running agents, approvals and messages sent | The private place named in [settings.toml](settings.toml) |
 
-The state record is live and private. Copy [state.example.toml](state.example.toml) to
-start it. Never put passwords or keys in it. If the two records disagree, check Git, CI and
-the agents, then fix the state record.
+The state record is live and private. Never put passwords or keys in it. If the two records
+disagree, check Git, CI and the agents, then correct the state record.
 
-The default folder, `.coordination/`, is ignored by Git and exists only on one computer. If
-your assistant runs somewhere else, or you may switch assistants, use private storage that
-both can reach.
+The default folder, `.coordination/`, is ignored by Git and exists in one clone on one
+computer. If your assistant runs somewhere else, or you may switch assistants, use private
+storage that both can reach, and set `WAVE_STATE` to the file's path there.
+
+## The state machine
+
+`scripts/wave.py` keeps the state record and allows only these moves:
+
+```mermaid
+stateDiagram-v2
+  [*] --> IDLE
+  IDLE --> TIK: start-tik
+  TIK --> REVIEW: tik-ready
+  REVIEW --> TIK: reopen
+  REVIEW --> TOK: start-tok
+  TOK --> IDLE: close
+  TIK --> IDLE: close, with a reason
+  REVIEW --> IDLE: close, with a reason
+```
+
+REVIEW means the TIK PR is waiting for the owner. Each agent has its own states: queued,
+starting, running and ended. A handover makes started agents unverified until someone
+checks them.
+
+| Step | Refused unless |
+| --- | --- |
+| `start-tik` | Main's CI passed, and main has changed or you give a reason |
+| `start <role>` | It is assigned and queued. In TIK, earlier stages have ended. In TOK, a slot is free. |
+| `confirm <role>` | It was started, and you have its run ID |
+| `end <role>` | It was seen running, if it delivered something |
+| `tik-ready` | Every stage has ended, and the PR is this wave's plan with passing CI |
+| `start-tok <tracks>` | The owner merged the TIK PR, and main's CI passed |
+| `close` | Every agent has ended |
+| `use <action>` | The settings allow it, or an unused approval covers exactly that |
+| `notice <kind>` | The settings list that message, and it wasn't already sent |
+
+A refused step changes nothing and lists the reasons. An accepted one is added to a log.
+
+## Use it
+
+It needs Python 3.11 or later, and [gh](https://cli.github.com) signed in with read access.
+
+```bash
+export WAVE_COORDINATOR="<your name>"
+scripts/wave.py init
+scripts/wave.py status
+```
+
+1. Run a step **before** you do it, such as `start api` before you message the agent.
+2. If it is allowed, do it once.
+3. When you have seen the agent running, `confirm` it.
+4. Run `status` whenever you wake up. It shows the next step and what has taken too long.
+
+Add `--dry-run` to check a step without recording it. Use `--help` for every option.
+
+**No `gh`?** Check GitHub another way, and add `--seen "<what you saw>"`. The log keeps your
+words, so the owner can tell a checked fact from a reported one.
+
+## Overrides
+
+Some conditions can be skipped: CI, the TIK merge and the parallel limit. The owner approves
+each skip, and the script records the reason.
+
+```bash
+scripts/wave.py approve override_step --covers "wave 2 start-tok" --words "<exact words>" --source "<where>"
+scripts/wave.py start-tok api --override "<why>"
+```
+
+The order of the states, one coordinator at a time and owner-only actions can't be skipped.
+To turn overrides off, set `override_step` to `"owner"` in the settings.
+
+## What it can't do
+
+- **See agents.** It records what COORDINATOR reports about them.
+- **Prove an approval.** It keeps the owner's words and where they were said, so anyone can
+  check them.
+- **Control an assistant that doesn't use it.** Protect the main branch on GitHub as well.
+- **Wake anyone up.** The assistant's schedule does that, using `[checks]` in the settings.
+- **Track the small unblocking PR** that INTEGRATOR may open after TOK closes.
 
 ## Approvals
 
-Record each approval before anyone uses it: the owner's exact words, where and when they
-were given, the action, commit and destination, and any limits. Mark it `used` afterwards.
-A used or changed approval needs a new one.
+Record each approval before anyone uses it: the owner's exact words, where they said it, and
+the exact action, commit and destination. Each one works once. A changed action needs a new
+approval.
 
 Keep four things separate: the owner agreed, the tool allowed it, it was attempted, and it
 was checked.
@@ -29,10 +104,10 @@ was checked.
 The outgoing COORDINATOR, or the owner if it is gone:
 
 1. Finishes or stops what it is doing. It starts nothing new.
-2. Updates the state record and marks anything it can't confirm as unverified.
-3. Tells the owner, who names the replacement.
+2. Tells the owner, who names the replacement.
+3. Runs `scripts/wave.py hand-over`, or leaves it to the new one.
 
-The new COORDINATOR, before its first action:
+The new COORDINATOR, before its first step:
 
 1. Reads the owner's latest directions, open approvals and [settings](settings.toml).
 2. Reads the [brief](../tracks/COORDINATOR.md), the state record and the latest wave record.
