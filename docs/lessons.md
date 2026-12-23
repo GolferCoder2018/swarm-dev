@@ -16,8 +16,12 @@ on one codebase. [The feedback loop](feedback-loop.md) explains how the rules fi
 | Rewriting the spec to match the code closes a gap without fixing anything. | A changed requirement names the owner's decision, and the trend counts gaps that closed that way. |
 | A track could build a requirement while it was being rewritten. | TOK refuses that pairing. The build waits a wave. |
 | Lots of merged work didn't show whether the product was getting closer to its spec. | Count open gaps each wave, and warn when they stop shrinking. |
+| A new requirement could belong to no agent, so nobody noticed that its gap would never close. | One track answers for every part of the spec. SCOPE checks at each TIK, and TOK waits. |
+| Work outgrew the agents chosen at the start. | SCOPE can move duties or add an agent, with evidence. The human approves it by merging the plan. |
+| A new agent took over part of a job that the first agent still thought was its own. | One command shrinks the first agent's files, sections and brief as it creates the second. It refuses an overlap. |
+| Adding agents is easy, and reviewing their work isn't. | At most one new agent per TIK, and none when every slot is already full. |
 | A reviewer with blocking power would become a second decision-maker. | Findings are advisory, but each one needs a recorded decision. |
-| Splitting planning into stages could mean more PRs for the human. | RECORDER and INTEGRATOR share one branch and one PR. |
+| Splitting planning into stages could mean more PRs for the human. | RECORDER, SCOPE and INTEGRATOR share one branch and one PR. |
 | Planning and building overlapped, so assignments changed mid-flight. | TOK starts only after the TIK PR is merged, main's CI passes and every TIK agent has ended. |
 | Agents stalled on files nobody had assigned. | Each assignment lists the shared and new files it needs. |
 | Passing offline tests was read as proof that the live system worked. | Report implemented, tested, merged, accepted and deployed separately. |
@@ -92,6 +96,7 @@ on one codebase. [The feedback loop](feedback-loop.md) explains how the rules fi
   problem, go straight to the human?
 - Unmapped files only cause warnings. Should they fail once the map is complete?
 - Is a separate RECORDER worth a longer TIK? Review it after two waves.
+- Does SCOPE add agents that close gaps sooner, or only more to review? Look after three waves.
 - Agents still judge whether a requirement is met. Does a second reader agree with FIDELITY?
 - Is two waves without progress the right time to warn?
 - Does FIDELITY change any decisions? Review it after three waves.

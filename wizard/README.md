@@ -78,7 +78,7 @@ Exit code 0 means done, 1 means something needs fixing, and 2 means the command 
 | Tracks | Parts that can be built separately, and their files | `docs/tracks/`, `docs/track_ownership.toml` |
 | Requirements | What it must do, with a check for each | `docs/requirements.md` |
 | Rollout | Milestones, target dates, approvals, release steps | `docs/roadmap.md`, `docs/decisions.md`, `docs/repository-guide.md` |
-| Coordination | Which assistant is your main contact, contact hours, time zone and days, urgent messages, publishing and deploying to test machines without asking, parallel tracks, refreshing agents, how often to check, when to warn you, which messages to send | `docs/coordination/`, `AGENTS.md`, `.codex/`, `.claude/` |
+| Coordination | Which assistant is your main contact, contact hours, time zone and days, urgent messages, publishing and deploying to test machines without asking, adding agents, parallel tracks, refreshing agents, how often to check, when to warn you, which messages to send | `docs/coordination/`, `AGENTS.md`, `.codex/`, `.claude/` |
 | Working on it | Commands, security contact, license | `README.md`, `scripts/`, `SECURITY.md`, `LICENSE` |
 
 Names, summary, North Star, limits, tracks, requirements and milestones are needed. The
@@ -142,6 +142,17 @@ Say whether real users depend on it, and how to deploy, check and undo.
 - Agents can deploy to a test machine without asking only if you choose that and it is ready.
   Otherwise run `scripts/targets.py check` later, then `allow`.
 - Production always needs you.
+
+## Adding agents later
+
+You choose the first tracks. After that, [SCOPE](../template/docs/tracks/SCOPE.md) checks at each
+TIK that a track answers for every requirement and architecture section. It can add one when none
+fits. If the new agent takes over part of another's job, the first one's scope shrinks to match.
+
+| Choice | What it means |
+| --- | --- |
+| `allowed` | The new agent is part of the plan. It starts only after you merge that. This is the default. |
+| `ask` | The plan suggests it, and it is added once you agree |
 
 ## Keeping agents on their job
 

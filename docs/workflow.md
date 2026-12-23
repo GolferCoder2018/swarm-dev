@@ -13,7 +13,8 @@ why the roles and rules below exist.
 | **COORDINATOR** | Both | Is the right work moving, and does the human know? | Messages and a private state record | Set priorities, write code, approve |
 | **FIDELITY** | TIK, stage 1 | How far is the code from the spec? | Nothing. Returns a report. | Edit, assign, block |
 | **RECORDER** | TIK, stage 2 | What has actually merged? | Status text, Done lists, archive | Set priorities, clear gates |
-| **INTEGRATOR** | TIK, stage 3 | What should happen next? | Decisions, queues, ownership map | Write features, merge |
+| **SCOPE** | TIK, stage 3 | Does every part of the spec have one right agent? | Agent coverage, ownership map, scopes in briefs, new briefs | Start agents, set priorities, assign work |
+| **INTEGRATOR** | TIK, last stage | What should happen next? | Decisions, queues, assignments | Write features, merge |
 | **ARCHITECTURE** | TOK | What should a change do, and how will we know? | Requirements | Write code |
 | **Feature tracks** | TOK | Does this slice work? | Their own files and tests | Edit another track's files |
 | **Human** | Both | Is this right, and is it allowed? | Merges and gate decisions | |
@@ -24,13 +25,14 @@ why the roles and rules below exist.
 | --- | --- | --- | --- |
 | 1 | FIDELITY | The last TOK is closed and main's CI passed | A measurement of each requirement, and findings with evidence |
 | 2 | RECORDER | FIDELITY reports, or says why it can't | Accurate status on the TIK branch |
-| 3 | INTEGRATOR | RECORDER hands over the branch | A decision on every finding, and assignments |
-| 4 | Human | The TIK PR is ready | A merge, which starts TOK |
-| 5 | Up to three tracks | The TIK PR is merged, main's CI passed and every requirement is measured | One tested PR each, or a documented blocker |
-| 6 | Human | CI is green | Merges |
-| 7 | — | Every assigned track has reported | TOK closes |
+| 3 | SCOPE | RECORDER hands over the branch | One track for every requirement and architecture section, and any change of scope or new track |
+| 4 | INTEGRATOR | SCOPE hands over the branch | A decision on every finding, and assignments |
+| 5 | Human | The TIK PR is ready | A merge, which approves any new agent and starts TOK |
+| 6 | Up to three tracks | The TIK PR is merged, main's CI passed, and every requirement is measured and has a track | One tested PR each, or a documented blocker |
+| 7 | Human | CI is green | Merges |
+| 8 | — | Every assigned track has reported | TOK closes |
 
-A missing FIDELITY or RECORDER report doesn't stop the wave. The next stage records
+A missing FIDELITY, RECORDER or SCOPE report doesn't stop the wave. The next stage records
 why it is missing and continues.
 
 If a track needs a shared file that planning missed, it stops. After TOK closes, INTEGRATOR
@@ -57,6 +59,11 @@ REVIEW, TOK and back to IDLE. On GitHub, it checks merges and CI itself. Elsewhe
 checks and records what it saw. The human can approve an exception, which is logged. See the
 [full list of steps](../template/docs/coordination/state.md#the-state-machine).
 
+`scripts/scope.py` shows which parts of the spec no track answers for, and how busy each track is.
+It moves duties between tracks and sets up new ones. Whatever one track gains leaves another's scope
+in the same step, so two agents never share a job. The human can let agents add tracks to a plan, ask first,
+or keep that decision. Nothing starts until the human merges the plan.
+
 Three scripts deal with the most common stalls:
 
 - `scripts/publishing.py` checks that a project is ready, then writes the human's standing
@@ -80,10 +87,11 @@ Agents share no memory, so anything the next agent needs is a file.
 | --- | --- | --- |
 | `AGENTS.md` | Rules every agent follows | INTEGRATOR |
 | `docs/tracks/<TRACK>.md` | One agent's scope, queue, gates and done criteria | INTEGRATOR, RECORDER for Done lists |
-| `docs/track_ownership.toml` | Which track may edit which files | INTEGRATOR |
+| `docs/track_ownership.toml` | Which track may edit which files | SCOPE, INTEGRATOR |
+| `docs/agent_coverage.md` | Which track answers for each part of the spec | SCOPE |
 | `docs/coordination/` | Who talks to the human, what needs approval, message templates | INTEGRATOR, with the human's approval |
 | `docs/progress/*.md` | What one PR changed and how it was tested | The track that opened the PR |
-| `docs/progress/*-integrator-tik-<n>.md` | One wave's findings, decisions and assignments | RECORDER, then INTEGRATOR |
+| `docs/progress/*-integrator-tik-<n>.md` | One wave's findings, changes to agents, decisions and assignments | RECORDER, SCOPE, then INTEGRATOR |
 | `docs/requirements.md` | What the product must do, and how to check it | ARCHITECTURE |
 | `docs/spec_gap.md` | How far the code is from each requirement, and the trend | RECORDER from FIDELITY's report, then INTEGRATOR |
 | `docs/architecture.md` | How the system fits together | ARCHITECTURE |
@@ -116,7 +124,7 @@ the ownership map on the main branch, so a PR can't grant itself files.
 | Changed file | Result |
 | --- | --- |
 | Owned by this track | Pass |
-| Owned by another track, including deletes and moves | Fail |
+| Owned by another track, including deletes, moves and files this track left to it | Fail |
 | Claimed by two tracks | Fail |
 | Shared hotspot, or not in the map | Warn. Fail for tracks marked `strict`. |
 | No progress file, or files from two tracks | Fail |

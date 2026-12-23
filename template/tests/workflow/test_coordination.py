@@ -71,6 +71,7 @@ class Coordination(unittest.TestCase):
         checks = self.settings["checks"]
         for value in (
             self.settings["phases"]["max_parallel_tok"],
+            self.settings["agents"]["max_new_tracks"],
             checks["every_minutes"],
             checks["stalled_after_minutes"],
             checks["confirm_start_within_minutes"],

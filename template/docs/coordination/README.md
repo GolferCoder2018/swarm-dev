@@ -22,6 +22,7 @@ Owner  <->  COORDINATOR  <->  agents
 | Version control | [version-control.md](version-control.md), `[version_control]` in the settings | You move to another system or host |
 | Machines it runs on | [targets.toml](targets.toml), `scripts/targets.py` | You add a machine, or change how to deploy to one |
 | Mandate cards | `scripts/mandate.py`, [state.md](state.md#mandate-cards) | Agents forget something the card should say |
+| Each track's scope, and adding tracks | [agent_coverage.md](../agent_coverage.md), `scripts/scope.py`, `[agents]` in the settings | A document should be covered too, or tracks are added too easily or too slowly |
 | Phases | [workstreams.md](../workstreams.md) | You add, remove or reorder a stage |
 
 ## Extend it
@@ -30,7 +31,8 @@ Owner  <->  COORDINATOR  <->  agents
   `assistant.md`. No other file should need to change.
 - **Add a TIK stage:** write its brief, add it to the [roster](../tracks/README.md) and
   `workstreams.md`, and put it in `tik` in the settings.
-- **Add a track:** use the [track template](../tracks/TRACK_TEMPLATE.md).
+- **Add a track:** [SCOPE](../tracks/SCOPE.md#add-a-track) does it at a TIK. To do it yourself, use
+  the [track template](../tracks/TRACK_TEMPLATE.md).
 - **Add a report:** add a template to `messages.md`, and its name to `send` in the settings.
 - **Add an approval type:** add a line to `[authority]` in the settings.
 - **Add a step or condition:** edit `MOVES` or the step's function in `scripts/wave.py`, add a
@@ -98,4 +100,4 @@ INTEGRATOR considers them at the next TIK.
 4. At the review, keep it, change it or undo it.
 
 The owner approves changes to the core rules, `[authority]`, `scripts/wave.py`,
-`scripts/spec_gap.py` and the standing permission.
+`scripts/spec_gap.py`, `scripts/scope.py` and the standing permission.

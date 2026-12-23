@@ -25,7 +25,8 @@ target. See [the feedback loop](docs/feedback-loop.md).
 flowchart LR
   subgraph TIK["TIK: plan in series"]
     F["FIDELITY<br/>How far is the code from the spec?"] --> R["RECORDER<br/>What has merged?"]
-    R --> I["INTEGRATOR<br/>What happens next?"]
+    R --> S["SCOPE<br/>Does every part of the spec<br/>have one right agent?"]
+    S --> I["INTEGRATOR<br/>What happens next?"]
   end
   I --> G1{{"Human merges<br/>the TIK PR"}}
   subgraph TOK["TOK: build in parallel"]
@@ -38,9 +39,9 @@ flowchart LR
   G2 -- next wave --> F
 ```
 
-1. **TIK** produces one pull request holding the review findings, up-to-date status
-   and the next assignments.
-2. **The human** merges it. That merge starts the build phase.
+1. **TIK** produces one pull request holding the review findings, up-to-date status, any new
+   agent the spec needs and the next assignments.
+2. **The human** merges it. That merge approves any new agent and starts the build phase.
 3. **TOK** runs up to three assignments at once. Each track edits only its own files
    and opens its own pull request.
 4. **The human** reviews and merges those. The next TIK checks the result.
@@ -51,7 +52,7 @@ you updates and decisions:
 ```mermaid
 flowchart LR
   H["You"] <-- "goals and decisions<br/>updates and questions" --> C["COORDINATOR<br/>DOT, Grok Bot, OpenClaw or you"]
-  C <-- "assignments<br/>receipts and reports" --> A["FIDELITY, RECORDER,<br/>INTEGRATOR and tracks"]
+  C <-- "assignments<br/>receipts and reports" --> A["FIDELITY, RECORDER, SCOPE,<br/>INTEGRATOR and tracks"]
   C -. "checks" .-> G["Version control and CI"]
 ```
 
@@ -77,6 +78,7 @@ docs/
   roadmap.md             Priorities and current status
   decisions.md           Approvals and gates
   spec_gap.md            How far the code is from the requirements, and the trend
+  agent_coverage.md      Which agent answers for each part of the spec
   known_gaps.md          Confirmed open problems
   workstreams.md         How planning and building alternate
   coordination/          Your contact, settings, version control, machines, messages and handover
@@ -84,8 +86,8 @@ docs/
   tracks/                One brief per agent
   progress/              One note per PR
   reviews/               Dated audits
-scripts/                 Setup, tests, link and ownership checks, spec gap, wave steps, mandate cards,
-                         and checks for publishing and deploying
+scripts/                 Setup, tests, link and ownership checks, spec gap, agent coverage, wave steps,
+                         mandate cards, and checks for publishing and deploying
 tests/workflow/          Tests that keep these safeguards in place
 .githooks/, .github/     Pre-push check, CI, Dependabot and PR template
 ```

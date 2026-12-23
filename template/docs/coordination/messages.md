@@ -93,6 +93,7 @@ Moved forward: <one or two sentences>
 Running: <track and outcome>
 Waiting: <track, reason and what would start it>
 Ready for you: <PRs with green CI>
+New agents: <track, what it covers and why. Merging the TIK PR approves it.>
 Decision needed: <question, or none>
 Next: <step, and what it waits for>
 ```

@@ -23,20 +23,27 @@ if sys.version_info < (3, 11):  # noqa: UP036 - explains the problem on an older
 
 import tomllib
 
+import spec_gap
 from shared import OWNERSHIP, ROOT, SETTINGS, Refused, section
 from version_control import Folder, system
 
+COVERAGE = "docs/agent_coverage.md"
 UNKNOWN = "Can't tell which track this is. Run scripts/mandate.py with your track or role."
 
 
-def wave_record(planner: str, version: str | None, source: Folder) -> tuple[int, str]:
-    """Return the number and text of the newest wave record, or 0 and nothing."""
+def wave_names(planner: str, version: str | None, source: Folder) -> list[tuple[int, str]]:
+    """Return the number and page of every wave record."""
     names = source.names("docs/progress", version)
-    waves = [
+    return [
         (int(found[1]), name)
         for name in names
         if (found := re.search(rf"/[\d-]+-{re.escape(planner)}-tik-(\d+)\.md$", name))
     ]
+
+
+def wave_record(planner: str, version: str | None, source: Folder) -> tuple[int, str]:
+    """Return the number and text of the newest wave record, or 0 and nothing."""
+    waves = wave_names(planner, version, source)
     if not waves:
         return 0, ""
     number, name = max(waves)
@@ -83,7 +90,12 @@ def card(role: str, version: str | None, source: Folder) -> tuple[str, str] | No
     if core := section(brief, "Core rules"):
         parts.append(("Core rules", core))
     if track:
-        parts.append(("Files you may edit", "\n".join(f"- {path}" for path in track["owns"])))
+        files = [f"- {path}" for path in track["owns"]]
+        files += [f"- Not {path}. Another track owns it." for path in track.get("except", [])]
+        parts.append(("Files you may edit", "\n".join(files)))
+        rows = spec_gap.table(source.read(COVERAGE, version) or "", "Now")
+        mine = [f"- {row[0]}" for row in rows if len(row) > 2 and row[2].lower() == role]
+        parts.append(("Parts of the spec you answer for", "\n".join(mine)))
     if track and role != planner:
         number, record = wave_record(planner, version, source)
         row = assignments(record).get(role, {})

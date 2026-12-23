@@ -10,7 +10,8 @@ Your prompt names your track. If it doesn't, use the name of your clone folder,
 | [COORDINATOR](COORDINATOR.md) | none | Both | Start work, check it and keep the owner informed. |
 | [FIDELITY](FIDELITY.md) | none | TIK, stage 1 | Measure the gap between the code and the spec. Read-only. |
 | [RECORDER](RECORDER.md) | none | TIK, stage 2 | Bring status and queues up to date. |
-| [INTEGRATOR](INTEGRATOR.md) | `integrator` | TIK, stage 3 | Decide, assign and own the map. |
+| [SCOPE](SCOPE.md) | none | TIK, stage 3 | Manage each track's scope, and add a track when none fits. |
+| [INTEGRATOR](INTEGRATOR.md) | `integrator` | TIK, last stage | Decide, assign and own the map. |
 | [ARCHITECTURE](ARCHITECTURE.md) | `architecture` | TOK | Turn the owner's decisions into requirements. |
 | [API](API.md) | `api` | TOK | Sample track. Replace it. |
 | [WEB](WEB.md) | `web` | TOK | Sample track. Replace it. |
@@ -19,18 +20,19 @@ Your start message comes from COORDINATOR, or from the owner if there isn't one.
 [mandate card](../../AGENTS.md#refresh-your-mandate), then reply with
 a [start receipt](../coordination/messages.md#start-receipt) before you begin.
 
-Use the [template](TRACK_TEMPLATE.md) to add a track.
+[Agent coverage](../agent_coverage.md) says which track answers for each part of the spec. Use the
+[template](TRACK_TEMPLATE.md) to add a track.
 
 ## Do your work
 
-COORDINATOR, FIDELITY, RECORDER and INTEGRATOR follow their own briefs. For TOK tracks:
+COORDINATOR, FIDELITY, RECORDER, SCOPE and INTEGRATOR follow their own briefs. For TOK tracks:
 
 1. Finish your open PR before starting anything new.
 2. Take only your assignment from the latest wave record. If you have none, report that
    you are idle and stop.
 3. Check the gates in your brief. An assignment can't clear one.
-4. Work in your own clone, and never share a folder with another track. RECORDER and
-   INTEGRATOR are the exception. They use one folder, one after the other.
+4. Work in your own clone, and never share a folder with another track. RECORDER,
+   SCOPE and INTEGRATOR are the exception. They use one folder, one after the other.
 5. Run all the checks, then the ownership check:
 
    ```bash

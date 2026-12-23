@@ -31,7 +31,7 @@ SAMPLE = checker.Ownership(
     strict={"docs"},
     hotspots=["package.json"],
 )
-KEYLESS = {"coordinator", "fidelity", "recorder"}
+KEYLESS = {"coordinator", "fidelity", "recorder", "scope"}
 API_NOTE = ("A", "docs/progress/2030-01-02-api-search.md")
 TIK_NOTE = ("A", "docs/progress/2030-01-02-integrator-tik-1.md")
 

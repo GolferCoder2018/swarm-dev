@@ -13,7 +13,7 @@ Try an untested feature with something harmless first, and keep checking its res
 | --- | --- | --- |
 | [Document set and progress files](../template/docs/README.md) | Tested | Agents have used them for months of work on private projects. |
 | [One owner per file](../template/docs/tracks/README.md) | Tested | A private project checks it in CI on every pull request. It uses an earlier version of the script. |
-| [TIK and TOK waves](../template/docs/workstreams.md#tik-and-tok-waves) | Tested | A private project finished four TIKs in a row with FIDELITY, RECORDER and INTEGRATOR. It kept FIDELITY after a review at the third. |
+| [TIK and TOK waves](../template/docs/workstreams.md#tik-and-tok-waves) | Tested | A private project finished four TIKs in a row with FIDELITY, RECORDER and INTEGRATOR. SCOPE came later and is listed below. It kept FIDELITY after a review at the third. |
 | [GitHub](../version-control/github.md) | Tested | Private projects propose, check and merge all their work there. |
 | [DOT](../assistants/dot.md) | Tested | It coordinates a private project. Its page says what was seen. |
 
@@ -22,6 +22,7 @@ Try an untested feature with something harmless first, and keep checking its res
 | Feature | State | What is still missing |
 | --- | --- | --- |
 | [Measuring every requirement](../template/docs/workstreams.md#the-feedback-loop) | Untested | A few real waves where the trend changes a decision. |
+| [Managing agent scope](../template/docs/workstreams.md#managing-agent-scope) | Untested | A real TIK where SCOPE covers the spec, splits a scope, and the new agent does useful work without conflicts. |
 | [State machine](../template/docs/coordination/state.md#the-state-machine) | Untested | A real wave run by a coordinator from start to finish. |
 | [Ownership and version control scripts](../version-control/github.md#what-the-scripts-check-for-you) | Untested | A real project using these versions. They changed after they were copied from one. |
 | [Mandate cards](../template/docs/coordination/state.md#mandate-cards) | Untested | Agents that stay on task because of them, including with the automatic reminder. |

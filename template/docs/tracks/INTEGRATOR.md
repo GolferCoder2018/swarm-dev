@@ -1,7 +1,7 @@
 # Track INTEGRATOR — what happens next?
 
-TIK, stage 3 of 3. Key `integrator`. Leads planning and is accountable for the TIK PR,
-including RECORDER's part of it.
+TIK, the last stage. Key `integrator`. Leads planning and is accountable for the TIK PR,
+including RECORDER's and SCOPE's parts of it.
 
 ## Scope
 
@@ -10,8 +10,9 @@ including RECORDER's part of it.
 
 ## At each TIK
 
-1. Read the FIDELITY report and spot-check RECORDER's record. If one is missing, note
-   why and continue.
+1. Read the FIDELITY report, and spot-check RECORDER's record and SCOPE's changes. If one is
+   missing, note why and continue. Keep or undo each change of scope, and give the reason. If
+   sections have no track, settle them with `scripts/scope.py assign`.
 2. Mark every finding assigned, fixed, deferred or rejected, and give the reason. Fill in
    **Decision** for every open row in the [spec gap](../spec_gap.md). You may defer a gap, but it
    stays open and counted.
@@ -27,9 +28,11 @@ including RECORDER's part of it.
    TOK.
 6. List the shared and new files each assignment needs. Update the map in this PR.
 7. Recommend a merge order for open PRs, with interfaces and dependencies first.
-8. Leave tracks without eligible work idle. Never invent work to fill a slot.
-9. Consider suggestions for [improving the workflow](../coordination/README.md#improve-it).
-10. Prepare the [scorecard](../coordination/messages.md#scorecard) if the settings list it.
+8. Give a requirement to the track that answers for it in [agent coverage](../agent_coverage.md).
+   Another may help only with its own files.
+9. Leave tracks without eligible work idle. Never invent work to fill a slot.
+10. Consider suggestions for [improving the workflow](../coordination/README.md#improve-it).
+11. Prepare the [scorecard](../coordination/messages.md#scorecard) if the settings list it.
 
 ## Wave record
 
@@ -40,6 +43,9 @@ Use branch `integrator/tik-<n>` and one file,
 ```markdown
 ## Record
 <RECORDER: main commit, PR range, files updated, unresolved items>
+
+## Agents
+<SCOPE: what moved, from which track to which, new tracks and why, suggestions, what stayed the same>
 
 ## Findings
 <FIDELITY: commits compared, checks run and skipped, documents read, next document>
@@ -57,6 +63,8 @@ List every TOK track, including the idle ones.
 ## Done criteria
 
 - Every finding and every open gap has a decision, and every track has a state and a reason.
+- Every part of the spec has a track. If the PR adds a track, its description says so first, because
+  merging it approves the new agent.
 - No track builds a requirement that is changing in this TOK.
 - No two assignments need the same file at the same time.
 - The TIK PR is ready for the owner. TOK starts after the owner merges it and main's CI

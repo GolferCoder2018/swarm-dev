@@ -48,7 +48,7 @@ class WaveTest(unittest.TestCase):
         self.record = Path(folder.name) / "state.json"
         self.settings = json.loads(json.dumps(SETTINGS))
         self.main_version, self.ci = "a" * 40, {}
-        self.cards, self.spec = {}, []
+        self.cards, self.spec, self.uncovered = {}, [], []
         self.pr = {
             "task": "integrator/tik-1",
             "version": "p" * 40,
@@ -63,6 +63,7 @@ class WaveTest(unittest.TestCase):
             mock.patch.object(wave, "from_main", pages.get),
             mock.patch.object(wave, "service", lambda: self),
             mock.patch.object(wave, "spec_problems", lambda *_: self.spec),
+            mock.patch.object(wave, "agent_problems", lambda *_: self.uncovered),
             mock.patch.object(wave, "settings", lambda: {"reviews": "github"}),
             mock.patch.object(
                 wave,
@@ -359,6 +360,13 @@ class Record(WaveTest):
         # Saying what was seen covers merges and CI, not what is in the repository.
         self.refused("R2 isn't measured", "start-tok", "api", "--seen", "merged")
         self.spec = []
+        self.ok("start-tok", "api")
+
+    def test_tok_waits_until_every_section_has_a_track(self):
+        self.to_review()
+        self.pr["state"], self.uncovered = "merged", ["R2 has no settled track: new"]
+        self.refused("R2 has no settled track", "start-tok", "api")
+        self.uncovered = []
         self.ok("start-tok", "api")
 
     def test_a_folder_alone_cannot_say_which_version_is_newest(self):

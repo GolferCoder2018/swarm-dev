@@ -16,6 +16,7 @@ Each topic has one owning document. FIDELITY checks merged work against those ma
 | What the owner approved or deferred | [decisions.md](decisions.md) | Yes |
 | Setup, layout and project rules | [repository-guide.md](repository-guide.md) | Yes |
 | How far the code is from the requirements | [spec_gap.md](spec_gap.md) | No |
+| Which track answers for each part of the spec | [agent_coverage.md](agent_coverage.md) | No |
 | Priorities and status | [roadmap.md](roadmap.md) | No |
 | Confirmed open problems | [known_gaps.md](known_gaps.md) | No, but cite it |
 | How agents plan and build together | [workstreams.md](workstreams.md) | No |

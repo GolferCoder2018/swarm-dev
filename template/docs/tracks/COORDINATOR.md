@@ -67,6 +67,8 @@ A refresh reminds an agent. It doesn't prove the agent complies, so still check 
 | A stage ends without a report | Record why, then start the next stage. |
 | Reports disagree with version control or CI | Trust those, for that exact version. Record the difference. |
 | Two tracks need one file | Stop the affected work. Let the rest finish. INTEGRATOR settles it once TOK closes. |
+| The merged plan adds a track | Give it its own clone and a new chat, then start it like any other. If your assistant can't create one, ask the owner. |
+| The merged plan moves part of a scope | Start both tracks in new chats, or have each read its new mandate card before it works. |
 | Main moves during TIK | Keep the commit under review. The new merge waits for the next TIK. |
 | The owner changes priorities | Record it. Let running work finish or stop it if asked, then start a TIK. |
 | `scripts/spec_gap.py trend` says `NOT CONVERGING` or `CHECK` | Tell the owner in the next allowed message. Don't change priorities yourself. |

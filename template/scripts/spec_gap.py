@@ -18,6 +18,7 @@ import hashlib
 import re
 import sys
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from shared import ROOT, Refused, section
@@ -125,10 +126,10 @@ def render(columns: tuple[str, ...], rows: list[dict[str, str]]) -> str:
     )
 
 
-def replace_table(text: str, title: str, new: str) -> str:
+def replace_table(text: str, title: str, new: str, name: str = GAP) -> str:
     old = "\n".join(line for line in section(text, title).splitlines() if line.startswith("|"))
     if not old or text.count(old) != 1:
-        raise Refused(f"{GAP} needs one table under ## {title}")
+        raise Refused(f"{name} needs one table under ## {title}")
     return text.replace(old, new)
 
 
@@ -181,6 +182,14 @@ def verdict(lines: list[dict[str, str]]) -> list[str]:
     if len(recent) == 3 and steady and int(last["Open"]) >= max(1, int(recent[0]["Open"])):
         found.append("NOT CONVERGING: no fewer gaps after two waves, and no new spec explains it.")
     return found
+
+
+def spec_owner(ownership: dict) -> str | None:
+    """Return the track that writes the requirements."""
+    for name, track in ownership["tracks"].items():
+        if any(fnmatchcase(SPEC, path) for path in track.get("owns", [])):
+            return name
+    return None
 
 
 def conflicts(assigned: dict[str, set[str]], owner: str | None) -> list[str]:

@@ -12,10 +12,11 @@ from zoneinfo import available_timezones
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "template/scripts"))
 import features
 import publishing
+import scope
 import targets as machines
 import version_control
 
-RESERVED = {"architecture", "fidelity", "integrator", "recorder", "track", "readme"}
+RESERVED = {"architecture", "fidelity", "integrator", "recorder", *scope.RESERVED, "scope"}
 TEMPLATE_MAP = Path(__file__).resolve().parents[1] / "template/docs/track_ownership.toml"
 
 
@@ -304,6 +305,15 @@ QUESTIONS = (
         "May agents deploy to your test machines without asking each time?",
         "Choose allowed or ask. Production always needs you. If skipped, they ask.",
         choices=("ask", "allowed"),
+        owner_only=True,
+    ),
+    Question(
+        "new_agents",
+        "Coordination",
+        "May agents add a new agent to a plan when part of the spec needs one?",
+        "allowed: it is in the plan, and starts only after you merge that. ask: they suggest it and "
+        "wait for your answer. If skipped, allowed.",
+        choices=("allowed", "ask"),
         owner_only=True,
     ),
     Question(
