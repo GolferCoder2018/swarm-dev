@@ -23,6 +23,7 @@ Owner  <->  COORDINATOR  <->  agents
 | Machines it runs on | [targets.toml](targets.toml), `scripts/targets.py` | You add a machine, or change how to deploy to one |
 | Mandate cards | `scripts/mandate.py`, [state.md](state.md#mandate-cards) | Agents forget something the card should say |
 | Each track's scope, and adding tracks | [agent_coverage.md](../agent_coverage.md), `scripts/scope.py`, `[agents]` in the settings | A document should be covered too, or tracks are added too easily or too slowly |
+| Out-of-scope commits | `[commits]` in the settings, `.githooks/pre-commit` | The check stops work it shouldn't, or agents ignore the warning |
 | Phases | [workstreams.md](../workstreams.md) | You add, remove or reorder a stage |
 
 ## Extend it

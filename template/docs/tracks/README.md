@@ -46,3 +46,18 @@ COORDINATOR, FIDELITY, RECORDER, SCOPE and INTEGRATOR follow their own briefs. F
 
 A queue item is done when the brief lists it under **Done**, a PR from its branch has
 merged, or its progress file is on main.
+
+## If a commit is refused
+
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
+In Git, a commit on a track's branch is checked before it is made. It names any file that another
+track owns, using the rules from where the branch left main.
+
+- **You didn't mean to change it:** take it out with `git restore --staged <file>`.
+- **Your assignment needs it:** stop and report that. INTEGRATOR decides who changes it.
+- **Don't skip the check** with `--no-verify`. CI refuses the same files.
+
+The owner chooses `block`, `warn` or `off` in `[commits]` in the
+[settings](../coordination/settings.toml). `scripts/setup.sh` turns the check on in each clone.
+Branches that don't start with a track's name aren't checked, and neither is a merge commit.

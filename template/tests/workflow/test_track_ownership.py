@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from unittest import mock
@@ -159,6 +159,204 @@ class GitHistory(unittest.TestCase):
         self.ownership_map("docs/*", "src/api/*")
         self.commit()
         self.assertEqual(self.run_checker()[0], 0)
+
+
+@unittest.skipUnless(shutil.which("git"), "Git isn't installed")
+@unittest.skipUnless((ROOT / ".githooks/pre-commit").is_file(), "only for Git")
+class CommitCheck(unittest.TestCase):
+    """A small project with a web and an api track.
+
+    Most tests call the check directly, which is faster. Those with hook=True use the real hook.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        """Make the project once. Each test works in its own copy."""
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.start = Path(folder.name).resolve() / "start"
+        maker = cls()
+        maker.root = cls.start
+        (cls.start / "scripts").mkdir(parents=True)
+        for script in (ROOT / "scripts").glob("*.py"):
+            shutil.copy(script, cls.start / "scripts")
+        maker.choose("block")
+        maker.write(
+            checker.MAP,
+            'planner = "integrator"\n[tracks.integrator]\nowns = ["docs/*"]\n'
+            '[tracks.api]\nowns = ["src/api/*"]\nstrict = true\n'
+            '[tracks.web]\nowns = ["src/web/*"]\n[hotspots]\npaths = ["package.json"]\n',
+        )
+        maker.write("src/web/page.js")
+        maker.git("init", "-q", "-b", "main")
+        maker.git("config", "core.hooksPath", str(ROOT / ".githooks"))
+        maker.commit_unchecked()
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        # Git sets these while it runs a hook, such as the push check that runs these tests.
+        clean = {name: text for name, text in os.environ.items() if not name.startswith("GIT_")}
+        self.env = {**clean, "PYTHON": sys.executable, "GIT_CONFIG_GLOBAL": os.devnull}
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve() / "notes"
+        shutil.copytree(self.start, self.root)
+        for patch in (
+            mock.patch.object(checker, "ROOT", self.root),
+            mock.patch.dict(os.environ, self.env, clear=True),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def git(self, *args, code=0):
+        name = ("-c", "user.name=Test", "-c", "user.email=test@example.invalid")
+        result = subprocess.run(
+            ["git", *name, *args],
+            cwd=self.root,
+            env=self.env,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if code is not None:
+            self.assertEqual(result.returncode, code, result.stderr)
+        return result
+
+    def write(self, path, text="one\n"):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def choose(self, choice):
+        self.write(checker.SETTINGS, f'[commits]\noutside_scope = "{choice}"\n')
+
+    def commit(self, hook=False):
+        self.git("add", "-A")
+        if hook:
+            result = self.git("commit", "-q", "-m", "change", code=None)
+            return result.returncode, result.stderr
+        output = StringIO()
+        with redirect_stderr(output):
+            code = checker.main(["--staged"])
+        if not code:
+            self.commit_unchecked()
+        return code, output.getvalue()
+
+    def commit_unchecked(self):
+        """Commit without the check, as on main."""
+        self.git("add", "-A")
+        self.git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "change")
+
+    def refused(self, reason, hook=False):
+        before = self.git("rev-parse", "HEAD").stdout
+        code, output = self.commit(hook)
+        self.assertNotEqual(code, 0)
+        self.assertIn(reason, output)
+        self.assertEqual(self.git("rev-parse", "HEAD").stdout, before)
+        self.git("reset", "-q", "--hard")
+
+    def test_a_track_commits_its_own_files_without_a_word(self):
+        self.git("switch", "-q", "-c", "api/search")
+        self.write("src/api/search.py")
+        self.assertEqual(self.commit(hook=True), (0, ""))
+        self.write("docs/progress/2030-01-02-api-search.md")
+        self.assertEqual(self.commit(), (0, ""))
+
+    def test_another_tracks_file_is_refused(self):
+        self.git("switch", "-q", "-c", "api/search")
+        self.write("src/web/page.js", "two\n")
+        self.refused("src/web/page.js: owned by web, not api", hook=True)
+        self.git("rm", "-q", "src/web/page.js")
+        self.refused("src/web/page.js: owned by web, not api")
+        (self.root / "src/api").mkdir()
+        self.git("mv", "src/web/page.js", "src/api/page.js")
+        self.refused("src/web/page.js: owned by web, not api")
+        self.write("docs/progress/2030-01-02-web-page.md")
+        self.refused("names web, but this branch is api's")
+
+    def test_only_what_is_staged_counts(self):
+        self.git("switch", "-q", "-c", "api/search")
+        self.write("src/web/page.js", "two\n")
+        self.write("src/api/search.py")
+        self.git("add", "src/api/search.py")
+        self.git("commit", "-q", "-m", "mine")
+        self.git("commit", "-q", "-m", "all of it", "-a", code=1)
+
+    def test_shared_files_stop_only_a_strict_track(self):
+        self.git("switch", "-q", "-c", "web/page")
+        self.write("package.json")
+        self.assertEqual(self.commit(), (0, ""))
+        self.git("switch", "-q", "-c", "api/search", "main")
+        self.write("package.json")
+        self.refused("shared hotspot")
+
+    def test_a_branch_cannot_loosen_the_rules(self):
+        self.git("switch", "-q", "-c", "integrator/tik-1")
+        self.choose("off")
+        self.write(checker.MAP, 'planner = "integrator"\n[tracks.integrator]\nowns = ["*"]\n')
+        self.assertEqual(self.commit()[0], 0)
+        self.write("src/web/page.js", "two\n")
+        self.refused("owned by web, not integrator")
+
+    def test_the_owner_can_choose_a_warning_or_nothing(self):
+        for choice, told in (("warn", True), ("off", False)):
+            with self.subTest(choice):
+                self.git("switch", "-q", "main")
+                self.choose(choice)
+                self.commit_unchecked()
+                self.git("switch", "-q", "-c", f"api/{choice}")
+                self.write("src/web/page.js", choice)
+                code, output = self.commit()
+                self.assertEqual(code, 0)
+                self.assertEqual("owned by web, not api" in output, told)
+
+    def test_a_missing_or_misspelled_choice_blocks(self):
+        for number, page in enumerate(('[commits]\noutside_scope = "wran"\n', "[phases]\n")):
+            with self.subTest(page):
+                self.git("switch", "-q", "main")
+                self.write(checker.SETTINGS, page)
+                self.commit_unchecked()
+                self.git("switch", "-q", "-c", f"api/{number}")
+                self.write("src/web/page.js", "two\n")
+                self.refused("owned by web, not api")
+
+    def test_a_persons_branch_and_a_detached_commit_are_left_alone(self):
+        for name in (["-c", "my-idea"], ["-c", "ideas/web"], ["--detach"]):
+            self.git("switch", "-q", *name, "main")
+            self.write("src/web/page.js", name[-1])
+            self.assertEqual(self.commit(), (0, ""))
+
+    def test_finishing_a_merge_from_main_is_allowed(self):
+        self.write("src/api/search.py", "main\n")
+        self.git("switch", "-q", "-c", "api/search")
+        self.write("src/api/search.py", "api\n")
+        self.assertEqual(self.commit()[0], 0)
+        self.git("switch", "-q", "main")
+        self.write("src/api/search.py", "main\n")
+        self.write("src/web/page.js", "two\n")
+        self.commit_unchecked()
+        self.git("switch", "-q", "api/search")
+        self.git("merge", "-q", "main", code=1)
+        self.write("src/api/search.py", "both\n")
+        self.assertEqual(self.commit()[0], 0)
+
+    def test_the_shared_main_wins_over_the_local_one(self):
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.choose("off")
+        self.commit_unchecked()
+        self.git("switch", "-q", "-c", "api/search")
+        self.write("src/web/page.js", "two\n")
+        self.refused("owned by web, not api")
+
+    def test_an_old_python_says_so_and_leaves_it_to_ci(self):
+        self.git("switch", "-q", "-c", "api/search")
+        self.env["PYTHON"] = "false"
+        self.write("src/web/page.js", "two\n")
+        code, output = self.commit(hook=True)
+        self.assertEqual(code, 0)
+        self.assertIn("wasn't checked", output)
 
 
 class ThisRepository(unittest.TestCase):

@@ -324,6 +324,7 @@ class Project:
             'blocked_by = "rules"': self.answers.get("main_protection"),
             'agent_account = ""': line(self.answers.get("agent_account", "")),
             'add_track = "allowed"': self.answers.get("new_agents"),
+            'outside_scope = "block"': self.answers.get("commit_scope"),
             "max_parallel_tok = 3": self.answers.get("parallel_tracks"),
             "every_minutes = 5": self.answers.get("check_minutes"),
             "stalled_after_minutes = 30": self.answers.get("stalled_minutes"),

@@ -1,6 +1,7 @@
 # Contributing
 
-1. Run `scripts/setup.sh` once in each clone. It turns on the pre-push check.
+1. Run `scripts/setup.sh` once in each clone. It turns on the commit and push
+   checks.
 2. Agents follow [AGENTS.md](AGENTS.md) and their [track brief](docs/tracks/README.md).
    People follow the same file ownership and progress file rules.
 3. Name branches `<track>/<slug>` and make one change per PR.

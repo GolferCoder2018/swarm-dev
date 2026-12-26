@@ -21,6 +21,10 @@ OFFERED = {
     "contact_hours": {None: "Contact hours"},
     "draft_prs": {"allowed": "Standing permission to publish"},
     "new_agents": {None: "Managing agent scope"},
+    "commit_scope": {
+        "block": "Catching out-of-scope commits",
+        "warn": "Catching out-of-scope commits",
+    },
     "agent_tools": {None: "Mandate cards"},
 }
 

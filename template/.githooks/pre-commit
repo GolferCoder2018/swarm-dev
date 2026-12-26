@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Stop a commit that changes another track's files. scripts/setup.sh turns this on, and
+# [commits] in docs/coordination/settings.toml says whether it blocks, warns or stays off.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+PYTHON="${PYTHON:-python3}"
+if ! "$PYTHON" -c 'import tomllib' 2>/dev/null; then
+  echo "commit: file ownership wasn't checked. It needs Python 3.11 or later, or set PYTHON." >&2
+  exit 0
+fi
+exec "$PYTHON" -B scripts/check_track_ownership.py --staged

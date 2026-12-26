@@ -37,6 +37,13 @@ documents = ["docs/architecture.md"]
 # How many tracks it may add in one TIK.
 max_new_tracks = 1
 
+[commits]
+# What happens when a commit on a track's branch changes another track's file. Git only.
+# This is untested: no real project has used it yet. The ownership check on the PR still refuses
+# these files, whatever you choose.
+# "block" = the commit is stopped.  "warn" = it goes ahead with a message.  "off" = no check.
+outside_scope = "block"
+
 [authority]
 # "allowed" = COORDINATOR or the assigned agent may do it without asking each time.
 # "ask"     = the owner approves each one, then the agent does it.

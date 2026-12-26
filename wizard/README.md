@@ -78,7 +78,7 @@ Exit code 0 means done, 1 means something needs fixing, and 2 means the command 
 | Tracks | Parts that can be built separately, and their files | `docs/tracks/`, `docs/track_ownership.toml` |
 | Requirements | What it must do, with a check for each | `docs/requirements.md` |
 | Rollout | Milestones, target dates, approvals, release steps | `docs/roadmap.md`, `docs/decisions.md`, `docs/repository-guide.md` |
-| Coordination | Which assistant is your main contact, contact hours, time zone and days, urgent messages, publishing and deploying to test machines without asking, adding agents, parallel tracks, refreshing agents, how often to check, when to warn you, which messages to send | `docs/coordination/`, `AGENTS.md`, `.codex/`, `.claude/` |
+| Coordination | Which assistant is your main contact, contact hours, time zone and days, urgent messages, publishing and deploying to test machines without asking, adding agents, out-of-scope commits, parallel tracks, refreshing agents, how often to check, when to warn you, which messages to send | `docs/coordination/`, `AGENTS.md`, `.codex/`, `.claude/` |
 | Working on it | Commands, security contact, license | `README.md`, `scripts/`, `SECURITY.md`, `LICENSE` |
 
 Names, summary, North Star, limits, tracks, requirements and milestones are needed. The
@@ -90,8 +90,8 @@ Choose `github`, `git`, `perforce` or `other`. If you skip it, the project uses 
 
 | Choice | What the wizard does |
 | --- | --- |
-| `github` | Sets up Git, a pre-push check and GitHub's CI files |
-| `git` | Sets up Git and the pre-push check. Your own host or CI runs `scripts/test.sh`. |
+| `github` | Sets up Git, commit and push checks, and GitHub's CI files |
+| `git` | Sets up Git, and commit and push checks. Your own host or CI runs `scripts/test.sh`. |
 | `perforce` | Asks for the depot path and adds `.p4ignore`. It doesn't contact the server. |
 | `other` | Adds a page for you to fill in with your system's commands |
 
