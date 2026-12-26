@@ -1,6 +1,7 @@
 # Track FIDELITY — how far is the code from the spec?
 
-TIK, stage 1. Read-only. Use an agent that didn't build the work under review.
+TIK, stage 1. Read-only. Use an agent that didn't build the work under review, in a chat that has
+never built anything here. `scripts/wave.py` refuses one that has.
 
 ## Scope
 

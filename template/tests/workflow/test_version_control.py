@@ -156,6 +156,26 @@ class LocalGit(Project):
         with self.assertRaisesRegex(Refused, "can't fetch"):
             self.source().latest()
 
+    def test_a_finished_local_change_is_a_new_commit_with_files(self):
+        self.git("init", "-q", "-b", "main")
+        main = self.commit()
+        self.git("switch", "-q", "-c", "api/search")
+        self.git("commit", "-q", "--allow-empty", "-m", "nothing")
+        empty = self.git("rev-parse", "HEAD")
+        self.write("src/api/search.py", "new")
+        done = self.commit()
+        source = self.source()
+        self.assertEqual(source.change(done[:8]), done)
+        for name, reason in {
+            main: "already on main",
+            empty: "changes no files",
+            "f" * 40: "has no commit",
+            "api/search": "isn't a commit",
+            "--all": "isn't a commit",
+        }.items():
+            with self.subTest(name), self.assertRaisesRegex(Refused, reason):
+                source.change(name)
+
 
 class Perforce(Project):
     chosen = ("perforce", NOTES, "none")
@@ -236,6 +256,11 @@ class Perforce(Project):
 class AnotherSystem(Project):
     chosen = ("other", "main", "none")
 
+    def test_local_changes_are_checked_by_hand(self):
+        for name in ("perforce", "other"):
+            with self.assertRaisesRegex(Refused, "add --seen"):
+                version_control.SYSTEMS[name](self.root, NOTES).change("12")
+
     def test_it_reads_this_folder_and_says_so(self):
         source = self.source()
         self.assertEqual(source.latest(), (None, version_control.FROM_FOLDER))
@@ -304,6 +329,8 @@ class GitHubReviews(unittest.TestCase):
                 "head": {"ref": "integrator/tik-1", "sha": "p" * 40},
                 "base": {"ref": base},
                 "merged": merged,
+                "merged_at": "2030-01-02T03:04:05Z" if merged else None,
+                "changed_files": 3,
                 "state": "closed" if merged else "open",
             },
             "": {"default_branch": "main"},
@@ -319,8 +346,11 @@ class GitHubReviews(unittest.TestCase):
                 "version": "p" * 40,
                 "for_main": True,
                 "state": "open",
+                "merged_at": None,
+                "files": 3,
             },
         )
+        self.assertEqual(self.review(merged=True)["merged_at"], "2030-01-02T03:04:05Z")
         self.assertEqual(self.review(merged=True)["state"], "merged")
         self.assertFalse(self.review(base="old")["for_main"])
         with self.assertRaisesRegex(Refused, "isn't a PR number"):

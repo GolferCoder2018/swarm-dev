@@ -12,6 +12,8 @@ on one codebase. [The feedback loop](feedback-loop.md) explains how the rules fi
 | Planning, specs and unblocking crowded out record-keeping, so status fell far behind. | RECORDER has that one job and runs before planning. |
 | A finished item still looked unfinished because its progress file had a different name. | Use one slug in the queue, branch and progress file. A merged branch also counts as done. |
 | Documents and code drifted apart in ways their authors didn't notice. | FIDELITY uses an agent that didn't build the work. |
+| An instruction to use a separate reviewer can be forgotten. | The state machine refuses FIDELITY in a chat that built any of the work. |
+| "Done" was recorded because an agent said so. | The PR or commit is looked up first. |
 | Requirements nobody had started weren't measured, so they depended on someone remembering them. | Every requirement has a measured status, and TOK waits until it is current. |
 | Rewriting the spec to match the code closes a gap without fixing anything. | A changed requirement names the owner's decision, and the trend counts gaps that closed that way. |
 | A track could build a requirement while it was being rewritten. | TOK refuses that pairing. The build waits a wave. |

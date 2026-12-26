@@ -51,6 +51,7 @@ Pass each stage's original report to the next one, not a summary of it. Use the
 - Start a new chat for each assignment when you can. The project files hold the history, so a
   fresh agent loses little and can't drift.
 - Record the card number from each start receipt with `confirm --card`.
+- Start FIDELITY in a chat that has never been a building track.
 - When `status` says a mandate has changed or is due, send a
   [refresh](../coordination/messages.md#refresh-a-mandate) and record the answer with `refresh`.
 - Before each TIK, run `scripts/publishing.py check` and `scripts/targets.py check`. If a
@@ -64,6 +65,7 @@ A refresh reminds an agent. It doesn't prove the agent complies, so still check 
 | Problem | Response |
 | --- | --- |
 | An agent is silent | Read its latest state. Don't start the same work again until you know the first try ended. |
+| An agent says it is done, but `end` is refused | Send it the reason, and leave it running until the work is there. If it can't finish, end it with `blocker`. |
 | A stage ends without a report | Record why, then start the next stage. |
 | Reports disagree with version control or CI | Trust those, for that exact version. Record the difference. |
 | Two tracks need one file | Stop the affected work. Let the rest finish. INTEGRATOR settles it once TOK closes. |

@@ -35,6 +35,16 @@ hasn't, including SCOPE and measuring every requirement.
 | [Gas Town](https://github.com/gastownhall/gastown) | Runs many agents under a "Mayor" agent | Not described in its README | Worktrees and a merge queue | Its merge queue, after checks pass |
 | [Symphony](https://github.com/openai/symphony) | OpenAI's preview of a service that runs an agent for each issue | Not part of its [specification](https://github.com/openai/symphony/blob/main/SPEC.md) | One workspace per issue | Set by your workflow |
 
+## What swarm-dev borrowed
+
+These ideas came from the projects above. The code here was written separately.
+
+- **Checking an agent's work instead of its word:** BMad Loop looks at what a session left behind
+  before it counts a story as done. Here, [`end`](../template/docs/coordination/state.md#delivered-work)
+  looks up the PR or commit.
+- **A reviewer who isn't the builder:** Spec Kitty refuses work that wasn't reviewed independently.
+  Here, FIDELITY [can't use a chat that built anything](../template/docs/coordination/state.md#separate-reviewer).
+
 ## Choose another project when
 
 | You want | Look at |

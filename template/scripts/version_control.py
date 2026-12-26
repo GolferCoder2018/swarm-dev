@@ -1,7 +1,7 @@
 """Read the project's files and history, whichever version control system it uses.
 
 The settings name one system in [version_control]. To add another, write a class with the
-same five methods as Git, add it to SYSTEMS, and describe it in
+same six methods as Git, add it to SYSTEMS, and describe it in
 docs/coordination/version-control.md. Reviews and CI are separate. See reviews.py.
 """
 
@@ -56,6 +56,13 @@ class Folder:
         """Return the name of the current branch or task, if the system has one."""
         return ""
 
+    def change(self, name: str) -> str:
+        """Return the exact version of a finished local change, or refuse if it isn't one."""
+        raise Refused(
+            "this version control system can't show a local change to this script",
+            "check it yourself, then add --seen with what you saw",
+        )
+
 
 class Git(Folder):
     """Git, with or without a remote. Without one, it reads the local main branch."""
@@ -102,6 +109,22 @@ class Git(Folder):
 
     def task(self) -> str:
         return self.git("branch", "--show-current").stdout.strip()
+
+    def change(self, name: str) -> str:
+        if not re.fullmatch(r"[0-9a-f]{7,64}", name):
+            raise Refused(f"{name!r} isn't a commit. Give the commit that holds the change")
+        found = self.git("rev-parse", "--verify", "--quiet", f"{name}^{{commit}}")
+        if found.returncode:
+            raise Refused(
+                f"this clone has no commit {name}",
+                "check it in the agent's own clone, then add --seen with what you saw",
+            )
+        commit, main = found.stdout.strip(), self.latest()[0]
+        if not self.git("merge-base", "--is-ancestor", commit, main).returncode:
+            raise Refused(f"{name} is already on {self.main}, so it isn't a new change")
+        if not self.git("diff", "--quiet", f"{main}...{commit}").returncode:
+            raise Refused(f"{name} changes no files")
+        return commit
 
 
 class Perforce(Folder):

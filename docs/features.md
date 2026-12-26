@@ -24,6 +24,8 @@ Try an untested feature with something harmless first, and keep checking its res
 | [Measuring every requirement](../template/docs/workstreams.md#the-feedback-loop) | Untested | A few real waves where the trend changes a decision. |
 | [Managing agent scope](../template/docs/workstreams.md#managing-agent-scope) | Untested | A real TIK where SCOPE covers the spec, splits a scope, and the new agent does useful work without conflicts. |
 | [State machine](../template/docs/coordination/state.md#the-state-machine) | Untested | A real wave run by a coordinator from start to finish. |
+| [Checking delivered work](../template/docs/coordination/state.md#delivered-work) | Untested | A real wave where a coordinator uses it, and it stops a false "done" without blocking finished work. |
+| [Separate reviewer](../template/docs/coordination/state.md#separate-reviewer) | Untested | A few real waves where FIDELITY always runs in its own chat, and the IDs are recorded correctly. |
 | [Ownership and version control scripts](../version-control/github.md#what-the-scripts-check-for-you) | Untested | A real project using these versions. They changed after they were copied from one. |
 | [Mandate cards](../template/docs/coordination/state.md#mandate-cards) | Untested | Agents that stay on task because of them, including with the automatic reminder. |
 | [Contact hours](../template/docs/coordination/state.md#contact-hours) | Untested | A coordinator that holds messages overnight and still sends urgent ones. |

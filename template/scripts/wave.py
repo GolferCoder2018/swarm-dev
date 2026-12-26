@@ -6,8 +6,9 @@ Each step is allowed only from certain states, and only when its conditions hold
 COORDINATOR runs this before each step. See docs/coordination/state.md.
 
 It checks merges and CI with the review service named in the settings, such as GitHub. It
-can't see an assistant's chats, so it records what COORDINATOR reports about agents. It never
-starts an agent, sends a message, or merges or changes anything.
+can't see an assistant's chats, so it records what COORDINATOR reports about agents, and looks
+up the work they say they delivered. It never starts an agent, sends a message, or merges or
+changes anything.
 
 Exit codes: 0 done, 1 refused or held, 2 wrong usage.
 """
@@ -58,6 +59,8 @@ DELIVERED = {"report", "pr", "change"}
 # Steps that keep a record but don't move work forward.
 NOT_PROGRESS = {"notice", "summary", "refresh"}
 UNFINISHED = {"blocker", "missing", "stopped"}
+# Stages that judge the work, so they can't use a chat that built any of it.
+REVIEWERS = {"fidelity"}
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -356,11 +359,27 @@ def start(state: dict, args: argparse.Namespace) -> str:
         full = f"all {limit} slots are in use: {', '.join(busy)}"
         allow(state, args, (len(busy) < limit, full))
     authorize(state, choices, "start_assigned_work", f"{phase}-{state['wave']} {role}")
-    agents[role]["since"] = now()
+    agents[role]["since"] = agents[role]["started"] = now()
     return f"Start {role} now. When you see it running, confirm it with its run ID."
 
 
+def built(state: dict, run: str) -> str | None:
+    """Return the track that used this chat or run to build, in any wave on record."""
+    phase, run = None, run.strip().casefold()
+    for entry in state["log"]:
+        if entry["step"] in MOVES:
+            phase = MOVES[entry["step"]][1]
+        building = entry["step"] == "confirm" and phase == "TOK"
+        if building and entry["run"].strip().casefold() == run:
+            return entry["role"]
+    return None
+
+
 def confirm(state: dict, args: argparse.Namespace) -> str:
+    if args.role in REVIEWERS:
+        builder = built(state, args.run)
+        reason = f"{args.run} built work as {builder}, so it can't review. Stop it, then retry"
+        allow(state, args, (not builder, f"{reason} {args.role} in a new chat"))
     agent = state["agents"][args.role]
     agent.update(run=args.run, since=now())
     if not args.card:
@@ -378,10 +397,58 @@ def refresh(state: dict, args: argparse.Namespace) -> str:
     return f"{args.role} has read its current mandate."
 
 
+def delivered_pr(state: dict, args: argparse.Namespace) -> str:
+    """Look up the PR an agent says it opened. Returns the version that was checked."""
+    number = re.sub(r"^(PR\s*)?#?", "", args.result.strip(), flags=re.IGNORECASE)
+    found = service().review(number)
+    started = state["agents"][args.role].get("started", "")
+    if state["phase"] == "TIK":
+        branch = f"{from_main(OWNERSHIP)['planner']}/tik-{state['wave']}"
+        own = found["task"] == branch
+    else:
+        branch = f"a branch that starts with {args.role}/"
+        own = found["task"].startswith(f"{args.role}/")
+    require(
+        (own, f"PR {number} is from {found['task']}, not {branch}"),
+        (found["for_main"], f"PR {number} isn't for the main branch"),
+        (found["state"] in ("merged", "open"), f"PR {number} is closed"),
+        (found["files"], f"PR {number} changes no files"),
+        (
+            not found["merged_at"] or found["merged_at"] >= started,
+            f"PR {number} was merged before {args.role} started",
+        ),
+    )
+    problem = service().ci_problem(found["version"])
+    allow(state, args, (not problem, problem))
+    return found["version"]
+
+
+def delivered(state: dict, args: argparse.Namespace) -> str | None:
+    """Refuse a result that isn't what the agent says. Returns the version, if it has one."""
+    if args.outcome == "report":
+        if state["phase"] == "TIK":
+            return None
+        raise Refused(
+            f"{args.role} builds, so it delivers a pr or a change",
+            "if it was assigned a report, read it and add --seen with what you saw",
+        )
+    if args.outcome == "pr":
+        version = delivered_pr(state, args)
+    else:
+        version = system().change(args.result.strip())
+    this = {"role": args.role, "outcome": args.outcome, "version": version}
+    repeated = any(this.items() <= entry.items() for entry in state["log"])
+    require((not repeated, f"{args.role} already delivered {version[:7]}"))
+    return version
+
+
 def end(state: dict, args: argparse.Namespace) -> str:
     agent = state["agents"][args.role]
-    seen = agent["state"] == "running" or args.outcome not in DELIVERED
+    delivers = args.outcome in DELIVERED
+    seen = agent["state"] == "running" or not delivers
     require((seen, f"confirm that {args.role} was running first"))
+    if delivers and not args.seen:
+        args.version = delivered(state, args)
     agent.update(outcome=args.outcome, result=args.result, since=now())
     return f"{args.role} ended with: {args.outcome}."
 
@@ -605,6 +672,7 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
         confirm,
         "record that you saw it running",
         role,
+        override,
         ("--run", need("run ID")),
         ("--card", {"help": "the mandate card in its start receipt"}),
     )
@@ -618,10 +686,12 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     add(
         "end",
         end,
-        "record how an agent ended",
+        "record how an agent ended, after checking the PR or change it delivered",
         role,
+        seen,
+        override,
         ("--outcome", {**need("result"), "choices": sorted(DELIVERED | UNFINISHED)}),
-        ("--result", need("the PR, commit, report or reason")),
+        ("--result", need("the PR's number, the commit, the report or the reason")),
     )
     add("retry", retry, "queue an agent again", role, ("--reason", need("why")))
     pr = ("--pr", need("the TIK PR's number, or your system's name for the review"))
