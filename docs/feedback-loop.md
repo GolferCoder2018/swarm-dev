@@ -65,10 +65,11 @@ code. Its change is measured at the next TIK and built in the TOK after that. Th
 | Failure | What it looks like here | What guards against it |
 | --- | --- | --- |
 | Blind sensor | A requirement nobody checks | A row for every requirement. Unverified counts as open. |
-| Biased sensor | The builder judges its own work | FIDELITY uses an agent that didn't build it, and gives evidence |
+| Biased sensor | The builder judges its own work | FIDELITY uses an agent that didn't build it, in a separate chat, and gives evidence |
 | Broken feedback | A wave starts without a measurement | `start-tok` is refused |
 | Reversed sign | The spec is edited to fit the code | Decisions, and gaps closed by spec are listed apart |
 | Moving setpoint | A track builds what is being rewritten | `start-tok` is refused |
+| False feedback | An agent says its work is done, and it isn't | The PR or commit is looked up before it is recorded |
 | Missing actuator | A requirement no track is responsible for, so its gap never closes | A track for every section. `start-tok` is refused. |
 | Two actuators on one gap | Two agents change the same thing in different ways | One track per section and file. A split shrinks the first scope. |
 | Restless structure | Agents are added and moved every wave, so none settles | One new track per TIK, evidence from two waves, and a review after three |

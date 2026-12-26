@@ -40,9 +40,9 @@ checks them.
 | --- | --- |
 | `start-tik` | Main's CI passed, and main has changed or you give a reason |
 | `start <role>` | It is assigned and queued. In TIK, earlier stages have ended. In TOK, a slot is free. |
-| `confirm <role>` | It was started, and you have its run ID |
+| `confirm <role>` | It was started, and you have its run ID. FIDELITY's chat [has never built anything](#separate-reviewer). |
 | `refresh <role>` | It is running, and it reported the current mandate card |
-| `end <role>` | It was seen running, if it delivered something |
+| `end <role>` | If it delivered something, it was seen running and [the work is there](#delivered-work) |
 | `tik-ready` | Every stage has ended, and the PR is this wave's plan with passing CI |
 | `start-tok <tracks>` | The owner merged the TIK PR, main's CI passed, every requirement is measured, none is built while it changes, and every part of the spec has a track |
 | `close` | Every agent has ended |
@@ -75,6 +75,41 @@ keeps your words, so the owner can tell a checked fact from a reported one. `sta
 the newest version from Git or Perforce, or from `--main`. For `--pr`, give your system's name for
 the review, such as a branch or changelist.
 
+## Delivered work
+
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
+An agent's "done" is a claim. When it says it delivered something, `end` looks before recording it:
+
+```bash
+scripts/wave.py end api --outcome pr --result 12
+```
+
+| Outcome | Refused unless |
+| --- | --- |
+| `pr` | The PR is open or merged, is for main, changes files, comes from the track's own branch and wasn't merged before the agent started. CI passed on its latest commit. In TIK, the branch is this wave's plan. |
+| `change` | This clone has the commit, it isn't on main yet, and it changes files. Git only. |
+| `report` | It comes from a TIK stage. The script can't judge a report, so read it. |
+
+The same version can't be delivered twice. If CI is still running, wait and try again. If the work
+isn't there, tell the agent what is missing, or end it with `blocker`, `missing` or `stopped`.
+
+Without GitHub, or for a commit in another clone, look yourself and add `--seen "<what you saw>"`.
+
+These checks show that the work exists and passed its tests. They don't show that it is right.
+You review it, and FIDELITY measures it at the next TIK.
+
+## Separate reviewer
+
+> **Untested.** No real project has used this yet. Try it with something harmless first.
+
+FIDELITY measures the code, so it shouldn't judge its own work. `confirm fidelity` is refused if a
+track built with the same chat or run ID in any wave on record. Stop that agent, run
+`retry fidelity`, and start it in a new chat.
+
+This compares the IDs you recorded, so give each chat's real one. It shows that the review ran
+somewhere else. It can't show that a different assistant or model did it.
+
 ## Mandate cards
 
 > **Untested.** No real project has used this yet. Try it with something harmless first.
@@ -106,8 +141,8 @@ whenever they write.
 
 ## Overrides
 
-Some conditions can be skipped: CI, the TIK merge, the spec checks and the parallel limit. The owner approves
-each skip, and the script records the reason.
+Some conditions can be skipped: CI, the TIK merge, the spec checks, the parallel limit and the
+separate reviewer. The owner approves each skip, and the script records the reason.
 
 ```bash
 scripts/wave.py approve override_step --covers "wave 2 start-tok" --words "<exact words>" --source "<where>"
@@ -119,7 +154,8 @@ To turn overrides off, set `override_step` to `"owner"` in the settings.
 
 ## What it can't do
 
-- **See agents.** It records what COORDINATOR reports about them.
+- **See agents.** It records what COORDINATOR reports about them, and checks only the work they
+  deliver.
 - **Prove an approval.** It keeps the owner's words and where they were said, so anyone can
   check them.
 - **Control an assistant that doesn't use it.** Protect the main line itself as well. See

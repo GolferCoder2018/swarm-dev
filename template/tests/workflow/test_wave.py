@@ -54,7 +54,10 @@ class WaveTest(unittest.TestCase):
             "version": "p" * 40,
             "for_main": True,
             "state": "open",
+            "merged_at": None,
+            "files": 3,
         }
+        self.prs = {}
         pages = {wave.SETTINGS: self.settings, wave.OWNERSHIP: OWNERSHIP}
         for patch in (
             mock.patch.dict(
@@ -83,7 +86,7 @@ class WaveTest(unittest.TestCase):
         return self.ci.get(version)
 
     def review(self, number):
-        return self.pr
+        return self.prs.get(number, self.pr)
 
     def run_wave(self, *args):
         output = io.StringIO()
@@ -107,10 +110,20 @@ class WaveTest(unittest.TestCase):
     def state(self):
         return json.loads(self.record.read_text(encoding="utf-8"))
 
-    def do(self, role, outcome="pr"):
+    def running(self, role):
         self.ok("start", role)
         self.ok("confirm", role, "--run", f"{role}-run")
-        self.ok("end", role, "--outcome", outcome, "--result", "done")
+
+    def track_pr(self, role, number="20", **facts):
+        """Make up a track's own PR. Its version is new unless the test says otherwise."""
+        pr = {**self.pr, "task": f"{role}/search", "version": number.rjust(40, "0")}
+        self.prs[number] = {**pr, "state": "open", **facts}
+        return ("end", role, "--outcome", "pr", "--result", number)
+
+    def do(self, role, outcome="report"):
+        self.running(role)
+        done = ("end", role, "--outcome", outcome, "--result", "done")
+        self.ok(*(self.track_pr(role) if outcome == "pr" else done))
 
     def to_review(self):
         self.ok("start-tik")
@@ -127,8 +140,8 @@ class WaveTest(unittest.TestCase):
 class Moves(WaveTest):
     def test_a_full_wave_runs_and_is_logged_once(self):
         self.to_tok("api", "web")
-        self.do("api")
-        self.do("web", "change")
+        self.do("api", "pr")
+        self.do("web", "pr")
         self.ok("close")
         self.ok("start-tik")
         state = self.state()
@@ -243,6 +256,153 @@ class Tok(WaveTest):
         self.ok("start", "api")
         self.refused("haven't ended: api", "close")
         self.refused("with a blocker: web", "close")
+
+
+class DeliveredWork(WaveTest):
+    """Saying that work is done doesn't make it so."""
+
+    def test_the_pr_must_be_the_tracks_own_finished_work(self):
+        self.to_tok("api")
+        self.running("api")
+        for reason, facts in {
+            "is from web/x, not a branch that starts with api/": {"task": "web/x"},
+            "is from apiary/x": {"task": "apiary/x"},
+            "isn't for the main branch": {"for_main": False},
+            "PR 20 is closed": {"state": "closed"},
+            "changes no files": {"files": 0},
+            "was merged before api started": {
+                "state": "merged",
+                "merged_at": "2020-01-01T00:00:00Z",
+            },
+        }.items():
+            with self.subTest(reason):
+                self.refused(reason, *self.track_pr("api", **facts))
+        self.ok(*self.track_pr("api", state="merged", merged_at="2999-01-01T00:00:00Z"))
+        self.assertEqual(self.state()["log"][-1]["version"], "20".rjust(40, "0"))
+
+    def test_ci_must_pass_unless_the_owner_approves_this_agents_exception(self):
+        self.to_tok("api")
+        self.running("api")
+        done = self.track_pr("api")
+        self.ci[self.prs["20"]["version"]] = "CI didn't pass"
+        self.refused("CI didn't pass", *done)
+        self.refused("'wave 1 end api'", *done)
+        approval = ("--words", "Accept it", "--source", "message 9")
+        self.ok("approve", "override_step", "--covers", "wave 1 end api", *approval)
+        self.ok(*done, "--override", "the test service is down")
+        self.assertEqual(self.state()["log"][-1]["skipped"], ["CI didn't pass"])
+
+    def test_an_override_cannot_pass_off_another_tracks_work(self):
+        self.to_tok("api")
+        self.running("api")
+        approval = ("--words", "Accept it", "--source", "message 9")
+        self.ok("approve", "override_step", "--covers", "wave 1 end api", *approval)
+        self.refused("is from web/x", *self.track_pr("api", task="web/x"), "--override", "hurry")
+
+    def test_the_same_version_is_not_new_work(self):
+        self.to_tok("api")
+        self.running("api")
+        self.ok(*self.track_pr("api"))
+        self.ok("close")
+        self.ok("start-tik", "--reason", "next")
+        for role in ("fidelity", "recorder", "integrator"):
+            self.do(role)
+        self.pr.update(task="integrator/tik-2", state="open")
+        self.ok("tik-ready", "--pr", 8)
+        self.pr["state"] = "merged"
+        self.ok("start-tok", "api")
+        self.running("api")
+        self.refused("api already delivered 0000000", *self.track_pr("api"))
+        self.ok(*self.track_pr("api", version="9" * 40))
+
+    def test_a_stage_delivers_this_waves_plan(self):
+        self.ok("start-tik")
+        for role in ("fidelity", "recorder"):
+            self.do(role)
+        self.running("integrator")
+        done = ("end", "integrator", "--outcome", "pr", "--result")
+        self.refused("not integrator/tik-1", *self.track_pr("integrator"))
+        self.ok(*done, "PR 7")
+
+    def test_a_local_change_is_looked_up(self):
+        self.to_tok("api")
+        self.running("api")
+        done = ("end", "api", "--outcome", "change", "--result", "abc1234")
+        source = mock.Mock()
+        with mock.patch.object(wave, "system", lambda: source):
+            source.change.side_effect = wave.Refused("this clone has no commit abc1234")
+            self.refused("this clone has no commit", *done)
+            source.change.side_effect = ["c" * 40]
+            self.ok(*done)
+        self.assertEqual(self.state()["log"][-1]["version"], "c" * 40)
+
+    def test_a_building_track_cannot_end_with_only_a_report(self):
+        self.to_tok("api")
+        self.running("api")
+        done = ("end", "api", "--outcome", "report", "--result", "all done")
+        self.refused("delivers a pr or a change", *done)
+        self.ok(*done, "--seen", "read the timing report it was assigned")
+
+    def test_unfinished_work_needs_no_proof(self):
+        self.to_tok("api")
+        self.running("api")
+        self.ok("end", "api", "--outcome", "blocker", "--result", "needs a key")
+
+    def test_without_a_review_service_the_coordinator_looks(self):
+        self.to_tok("api")
+        self.running("api")
+        done = ("end", "api", "--outcome", "pr", "--result", "api/search")
+        with mock.patch.object(wave, "service", reviews.ByHand):
+            self.refused("add --seen", *done)
+            self.ok(*done, "--seen", "4 files, tests passed on the pushed commit")
+
+
+class SeparateReviewer(WaveTest):
+    """FIDELITY can't review from a chat that built the work."""
+
+    def setUp(self):
+        super().setUp()
+        self.to_tok("api")
+        self.ok("start", "api")
+        self.ok("confirm", "api", "--run", "Chat 12")
+        self.ok(*self.track_pr("api"))
+        self.ok("close")
+
+    def next_tik(self):
+        self.ok("start-tik", "--reason", "next")
+        self.ok("start", "fidelity")
+
+    def test_a_builder_cannot_review_in_any_later_wave(self):
+        self.next_tik()
+        confirm = ("confirm", "fidelity", "--run")
+        self.refused("Chat 12 built work as api", *confirm, "Chat 12")
+        self.refused("built work as api", *confirm, " chat 12 ")
+        self.ok("retry", "fidelity", "--reason", "new chat")
+        self.ok("start", "fidelity")
+        self.ok(*confirm, "chat 13")
+        self.ok("end", "fidelity", "--outcome", "stopped", "--result", "x")
+        self.ok("close", "--reason", "priorities changed")
+        self.next_tik()
+        self.refused("built work as api", *confirm, "Chat 12")
+
+    def test_a_reviewer_may_review_again(self):
+        self.next_tik()
+        self.ok("confirm", "fidelity", "--run", "fidelity-run")
+
+    def test_the_owner_can_allow_it_once(self):
+        self.next_tik()
+        step = ("confirm", "fidelity", "--run", "Chat 12", "--override", "one agent available")
+        self.refused("needs an open approval", *step)
+        approval = ("--words", "Go ahead", "--source", "message 3")
+        self.ok("approve", "override_step", "--covers", "wave 2 confirm fidelity", *approval)
+        self.ok(*step)
+
+    def test_other_stages_may_use_any_chat(self):
+        self.next_tik()
+        self.ok("confirm", "fidelity", "--run", "new")
+        self.ok("end", "fidelity", "--outcome", "report", "--result", "x")
+        self.ok("start", "recorder")
+        self.ok("confirm", "recorder", "--run", "Chat 12")
 
 
 class OwnerControl(WaveTest):

@@ -56,7 +56,8 @@ messages both ways. The role has a small fixed core and parts you can swap:
 
 A small state machine, `scripts/wave.py`, refuses a step that comes too early: IDLE, TIK,
 REVIEW, TOK and back to IDLE. On GitHub, it checks merges and CI itself. Elsewhere the coordinator
-checks and records what it saw. The human can approve an exception, which is logged. See the
+checks and records what it saw. It also looks up the work an agent says it delivered, and refuses a
+reviewer whose chat built any of it. The human can approve an exception, which is logged. See the
 [full list of steps](../template/docs/coordination/state.md#the-state-machine).
 
 `scripts/scope.py` shows which parts of the spec no track answers for, and how busy each track is.

@@ -46,7 +46,7 @@ class GitHub:
         return None
 
     def review(self, number: str) -> dict:
-        """Return a review's task name, newest version, state, and whether it is for main."""
+        """Describe a review: its task name, newest version, state, changed files and so on."""
         if not number.isdecimal():
             raise Refused(f"{number} isn't a PR number")
         pr = github(f"/pulls/{number}")
@@ -55,6 +55,8 @@ class GitHub:
             "version": pr["head"]["sha"],
             "for_main": pr["base"]["ref"] == github("")["default_branch"],
             "state": "merged" if pr["merged"] else pr["state"],
+            "merged_at": pr["merged_at"],
+            "files": pr["changed_files"],
         }
 
 
