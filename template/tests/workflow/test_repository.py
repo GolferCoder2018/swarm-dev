@@ -55,7 +55,7 @@ class RepositoryRules(unittest.TestCase):
             "scripts/scope.py",
             "scripts/spec_gap.py",
             "scripts/targets.py",
-            *([".githooks/pre-push"] if CHOSEN["system"] == "git" else []),
+            *([".githooks/pre-commit", ".githooks/pre-push"] if CHOSEN["system"] == "git" else []),
         ):
             self.assertTrue(os.access(ROOT / path, os.X_OK), path)
 

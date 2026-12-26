@@ -7,6 +7,7 @@ on one codebase. [The feedback loop](feedback-loop.md) explains how the rules fi
 | --- | --- |
 | Parallel PRs kept conflicting in the same status document. | Each PR adds its own progress file. One role updates shared status. |
 | Two agents changed the same module in different ways. | Every file has at most one owner, and CI checks it. |
+| CI says that a file belongs to someone else only once the work is finished. | Git checks each commit as it is made. CI still decides. |
 | The check could be passed by moving a file, editing the map or naming another track. | Moves count as deletes. CI uses the main branch's map and checker, and the branch must match the track. |
 | Some files, such as the dependency list, are needed by everyone. | List them as hotspots, each with its own rule. |
 | Planning, specs and unblocking crowded out record-keeping, so status fell far behind. | RECORDER has that one job and runs before planning. |

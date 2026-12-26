@@ -93,6 +93,9 @@ class Coordination(unittest.TestCase):
     def test_the_main_protection_settings_make_sense(self):
         self.assertEqual(publishing.protection_problems(publishing.protection(ROOT)), [])
 
+    def test_the_commit_check_uses_a_known_choice(self):
+        self.assertIn(self.settings["commits"]["outside_scope"], {"block", "warn", "off"})
+
     def test_the_version_control_settings_make_sense(self):
         chosen = version_control.settings(ROOT)
         self.assertEqual(version_control.problems(chosen, set(reviews.SERVICES)), [])

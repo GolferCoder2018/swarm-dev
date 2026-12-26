@@ -42,6 +42,9 @@ These ideas came from the projects above. The code here was written separately.
 - **Checking an agent's work instead of its word:** BMad Loop looks at what a session left behind
   before it counts a story as done. Here, [`end`](../template/docs/coordination/state.md#delivered-work)
   looks up the PR or commit.
+- **Checking files as they are committed:** Spec Kitty can stop a commit that leaves its task's files.
+  Here, a commit on a track's branch [is checked](../template/docs/tracks/README.md#if-a-commit-is-refused)
+  against the same map that CI uses.
 - **A reviewer who isn't the builder:** Spec Kitty refuses work that wasn't reviewed independently.
   Here, FIDELITY [can't use a chat that built anything](../template/docs/coordination/state.md#separate-reviewer).
 

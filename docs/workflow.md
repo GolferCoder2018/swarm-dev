@@ -120,7 +120,8 @@ credentials or real user data, changing access, or approving a design decision.
 
 CI finds a PR's track from the name of the progress file it adds:
 `docs/progress/YYYY-MM-DD-<track>-<slug>.md`. It then compares every changed file with
-the ownership map on the main branch, so a PR can't grant itself files.
+the ownership map on the main branch, so a PR can't grant itself files. In Git, each commit gets a
+quicker version of the check, which the human can turn down to a warning or off.
 
 | Changed file | Result |
 | --- | --- |
