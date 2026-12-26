@@ -106,6 +106,7 @@ script also uses its `gh` command. They work with a project in any language.
 | [`docs/feedback-loop.md`](docs/feedback-loop.md) | The idea everything else rests on |
 | [`docs/workflow.md`](docs/workflow.md) | Roles, handoffs, gates and the files that carry them |
 | [`docs/lessons.md`](docs/lessons.md) | The problem behind each rule |
+| [`docs/comparison.md`](docs/comparison.md) | How this differs from Spec Kit, BMAD-METHOD, Gas Town and others, and when to use them instead |
 | [`docs/adopting.md`](docs/adopting.md) | How to start a project or add this to one you have |
 | [`examples/tik-1.md`](examples/tik-1.md) | A completed planning record for a fictional app |
 | [`template/`](template/) | Files to copy into your repository |
@@ -150,7 +151,8 @@ You are on track <NAME>. Pull latest main, read docs/tracks/README.md, and follo
 
 It suits a project with clear module boundaries, written requirements, and more
 independent work than one agent can do in sequence. For a small project or a single
-stream of work, one agent and a to-do list is simpler.
+stream of work, one agent and a to-do list is simpler. The [comparison](docs/comparison.md) says
+when another popular project fits better.
 
 It is a set of documents and checks, not an orchestration tool. It works with
 any agent that can read Markdown and use your version control tool. You start the agents yourself.
