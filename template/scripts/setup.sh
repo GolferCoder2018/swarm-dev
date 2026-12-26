@@ -12,7 +12,8 @@ fi
 
 if [ -d .githooks ]; then
   git config core.hooksPath .githooks
-  echo "setup: pre-push check is on. It runs scripts/test.sh."
+  echo "setup: commit and push checks are on. Commits are checked for file ownership."
+  echo "setup: pushes run scripts/test.sh."
 else
   echo "setup: run scripts/test.sh yourself before you share work."
 fi

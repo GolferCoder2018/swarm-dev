@@ -8,10 +8,14 @@ PR cannot grant itself files. Uses the standard library only.
 Usage:
   python scripts/check_track_ownership.py --base origin/main [--branch api/search]
   python scripts/check_track_ownership.py --changes changes.txt
+  python scripts/check_track_ownership.py --staged
   python scripts/check_track_ownership.py --validate
 
 --changes works with any version control system. Each line is A, M or D, a space and a path.
 Use - to read them from a pipe. For Perforce, --changelist reads them from a pending changelist.
+
+--staged checks a Git commit before it is made. .githooks/pre-commit runs it. The track comes
+from the branch name, because the progress file may not exist yet.
 """
 
 import argparse
@@ -25,6 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = "docs/track_ownership.toml"
+SETTINGS = "docs/coordination/settings.toml"
 PROGRESS = re.compile(r"^docs/progress/\d{4}-\d{2}-\d{2}-([a-z]+)-[^/]+\.md$")
 
 
@@ -90,6 +95,14 @@ def check(
     if branch and branch.split("/")[0] != track:
         result.errors.append(f"branch {branch} must start with {track}/ to match its progress file")
 
+    check_files(changes, ownership, track, result)
+    return result
+
+
+def check_files(
+    changes: list[tuple[str, str]], ownership: Ownership, track: str, result: Result
+) -> None:
+    """Add what is wrong with this track changing these files."""
     for status, path in changes:
         if match := PROGRESS.match(path):
             # Only the planner archives other tracks' progress files.
@@ -106,7 +119,6 @@ def check(
             reason = "shared hotspot, follow its rule" if shared else "not in the ownership map"
             target = result.errors if track in ownership.strict else result.warnings
             target.append(f"{path}: {reason}")
-    return result
 
 
 def validate(files: list[str], ownership: Ownership) -> Result:
@@ -152,6 +164,52 @@ def base_map(base: str) -> Ownership | None:
 def changed_files(base: str) -> list[tuple[str, str]]:
     items = git("diff", "--name-status", "--no-renames", "-z", f"{base}...HEAD")
     return list(zip(items[::2], items[1::2], strict=True))
+
+
+def found(*args: str) -> str:
+    """Ask Git something that may have no answer."""
+    result = subprocess.run(["git", *args], cwd=ROOT, check=False, capture_output=True, text=True)
+    return "" if result.returncode else result.stdout.strip()
+
+
+def check_staged() -> int:
+    """Check the files about to be committed, using the rules where this branch left main.
+
+    It never fetches, so it is quick and works offline. It says nothing when there is no track to
+    check: on a person's own branch, while a merge is being finished, or before main exists.
+    """
+    track, slash, _ = found("symbolic-ref", "--quiet", "--short", "HEAD").partition("/")
+    main_line = workflow().settings(ROOT)["main"]
+    refs = (f"refs/remotes/origin/{main_line}", f"refs/heads/{main_line}")
+    base = next((ref for ref in refs if found("rev-parse", "--verify", "--quiet", ref)), None)
+    fork = found("merge-base", base, "HEAD") if base else ""
+    rules = found("show", f"{fork}:{MAP}") if fork else ""
+    if not slash or not rules or found("rev-parse", "--verify", "--quiet", "MERGE_HEAD"):
+        return 0
+    ownership = load_map(rules)
+    settings = tomllib.loads(found("show", f"{fork}:{SETTINGS}"))
+    choice = settings.get("commits", {}).get("outside_scope", "block")
+    if track not in ownership.tracks or choice == "off":
+        return 0
+
+    items = git("diff", "--cached", "--name-status", "--no-renames", "-z")
+    changes = list(zip(items[::2], items[1::2], strict=True))
+    result = Result(track)
+    check_files(changes, ownership, track, result)
+    for status, path in changes:
+        if status != "D" and (match := PROGRESS.match(path)) and match.group(1) != track:
+            result.errors.append(f"{path}: names {match.group(1)}, but this branch is {track}'s")
+    if not result.errors:
+        return 0
+    print(f"commit: this is outside {track}'s scope:", file=sys.stderr)
+    for error in result.errors:
+        print(f"  {error}", file=sys.stderr)
+    print(
+        "Take each one out with: git restore --staged <file>\n"
+        "If your assignment needs it, stop and report that. CI refuses these files too.",
+        file=sys.stderr,
+    )
+    return 0 if choice == "warn" else 1
 
 
 def workflow():
@@ -217,8 +275,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--branch", help="PR branch, which must start with its track key")
     parser.add_argument("--changes", help="file that lists the changes, or - for a pipe")
     parser.add_argument("--changelist", help="pending Perforce changelist to check")
+    parser.add_argument(
+        "--staged", action="store_true", help="check a Git commit before it is made"
+    )
     parser.add_argument("--validate", action="store_true", help="check the map, not a PR")
     args = parser.parse_args(argv)
+    if args.staged:
+        return check_staged()
     if args.validate:
         result = validate(workflow().system(ROOT).files(), load_map())
         summary = "Ownership map is valid."

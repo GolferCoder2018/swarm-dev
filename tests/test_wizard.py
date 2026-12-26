@@ -4,6 +4,7 @@ import contextlib
 import copy
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -557,6 +558,20 @@ class Features(WizardTest):
         self.assertTrue(BY_ID["new_agents"].owner_only)
         self.assertEqual(features.warning("new_agents"), "Untested.")
 
+    def test_the_owner_chooses_what_happens_to_out_of_scope_commits(self):
+        name = "Catching out-of-scope commits"
+        for answers, choice in ((MINIMAL, "block"), ({**MINIMAL, "commit_scope": "warn"}, "warn")):
+            with self.subTest(choice), tempfile.TemporaryDirectory() as folder:
+                self.target = Path(folder) / "project"
+                code, output = self.create(answers)
+                self.assertEqual(code, 0, output)
+                settings = tomllib.loads(self.read("docs/coordination/settings.toml"))
+                self.assertEqual(settings["commits"]["outside_scope"], choice)
+                self.assertTrue(os.access(self.target / ".githooks/pre-commit", os.X_OK))
+        self.assertTrue(BY_ID["commit_scope"].owner_only)
+        self.assertEqual(features.untested({"commit_scope": "warn"}), [name])
+        self.assertEqual(features.untested({"commit_scope": "off"}), [])
+
     def test_tested_choices_bring_no_warning(self):
         answers = {**MINIMAL, "version_control": "github", "coordinator": "DOT"}
         self.assertEqual(features.untested({**answers, "main_protection": "rules"}), [])
@@ -633,6 +648,10 @@ class Refusing(WizardTest):
                 "isn't production",
             ),
             "no machine": ({"test_deploys": "allowed"}, "needs a machine"),
+            "commit check": (
+                {"version_control": "other", "commit_scope": "warn"},
+                "only for Git",
+            ),
             "tool": ({"agent_tools": ["vim"]}, "vim is not one of"),
             "bad license": ({"license": "WTF"}, "must be one of"),
             "missing holder": ({"license": "MIT"}, "required for the MIT license"),
@@ -710,7 +729,7 @@ class Asking(WizardTest):
         *("Someone can save", "Save one.", "", "", "", "n"),
         # No gates. Release, coordination, commands, contact and license are skipped.
         "n",
-        *("",) * 16,
+        *("",) * 17,
     )
 
     def test_a_person_can_answer_and_create(self):

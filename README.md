@@ -89,7 +89,7 @@ docs/
 scripts/                 Setup, tests, link and ownership checks, spec gap, agent coverage, wave steps,
                          mandate cards, and checks for publishing and deploying
 tests/workflow/          Tests that keep these safeguards in place
-.githooks/, .github/     Pre-push check, CI, Dependabot and PR template
+.githooks/, .github/     Commit and push checks, CI, Dependabot and PR template
 ```
 
 The checks need only Python 3.11 or later, plus your version control tool. With GitHub, the wave

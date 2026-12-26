@@ -317,6 +317,15 @@ QUESTIONS = (
         owner_only=True,
     ),
     Question(
+        "commit_scope",
+        "Coordination",
+        "What should happen when an agent commits a file that belongs to another agent?",
+        "block: the commit is stopped, so it is fixed early. warn: the agent is only told. off: "
+        "nothing until the ownership check on the pull request, which refuses it. If skipped, block.",
+        choices=("block", "warn", "off"),
+        owner_only=True,
+    ),
+    Question(
         "agent_tools",
         "Coordination",
         "Will your agents run in Codex or Claude Code?",
@@ -459,6 +468,8 @@ def applies(question: Question, answers: dict) -> bool:
         return answers.get("main_protection") == "host" and version_control_of(answers) == "github"
     if question.id == "depot_path":
         return version_control_of(answers) == "perforce"
+    if question.id == "commit_scope":
+        return version_control_of(answers) in ("github", "git")
     if question.id == "public_pushes":
         return "github_repo" in answers and answers.get("draft_prs") == "allowed"
     if question.id == "test_deploys":
@@ -661,6 +672,8 @@ def problems(answers: dict, require_all: bool = True) -> list[tuple[str, str]]:
         found += [("agent_account", text) for text in publishing.protection_problems(account)]
         if not applies(BY_ID["agent_account"], answers):
             found.append(("agent_account", "is only for main_protection host on GitHub"))
+    if "commit_scope" in answers and not applies(BY_ID["commit_scope"], answers):
+        found.append(("commit_scope", "is only for Git"))
     repo = None if "github_repo" in broken else answers.get("github_repo")
     if repo and not publishing.repository_name(repo):
         found.append(("github_repo", "must look like owner/name, on github.com"))

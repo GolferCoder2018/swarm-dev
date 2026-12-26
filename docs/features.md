@@ -26,6 +26,7 @@ Try an untested feature with something harmless first, and keep checking its res
 | [State machine](../template/docs/coordination/state.md#the-state-machine) | Untested | A real wave run by a coordinator from start to finish. |
 | [Checking delivered work](../template/docs/coordination/state.md#delivered-work) | Untested | A real wave where a coordinator uses it, and it stops a false "done" without blocking finished work. |
 | [Separate reviewer](../template/docs/coordination/state.md#separate-reviewer) | Untested | A few real waves where FIDELITY always runs in its own chat, and the IDs are recorded correctly. |
+| [Catching out-of-scope commits](../template/docs/tracks/README.md#if-a-commit-is-refused) | Untested | A real wave where it stops an agent's mistake before CI does, and never blocks work the agent was assigned. |
 | [Ownership and version control scripts](../version-control/github.md#what-the-scripts-check-for-you) | Untested | A real project using these versions. They changed after they were copied from one. |
 | [Mandate cards](../template/docs/coordination/state.md#mandate-cards) | Untested | Agents that stay on task because of them, including with the automatic reminder. |
 | [Contact hours](../template/docs/coordination/state.md#contact-hours) | Untested | A coordinator that holds messages overnight and still sends urgent ones. |
